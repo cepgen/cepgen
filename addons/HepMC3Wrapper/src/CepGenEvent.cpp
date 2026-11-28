@@ -164,7 +164,7 @@ CepGenEvent::operator cepgen::Event() const {
         event.addParticle(cepgen_particle);
         id_beam_in = cepgen_particle.id();
       }
-      if (vertex->particles_out_size() >= 2) {  //FIXME handle cases with multiple partons?
+      if (vertex->particles_out().size() >= 2) {  //FIXME handle cases with multiple partons?
         size_t num_outgoing_particles = 0;
         for (auto outgoing_particle : vertex->particles_out()) {
           auto cepgen_particle =
