@@ -270,5 +270,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          ls -l assets
-          gh release upload "$TAG" assets/* --clobber --repo "$GITHUB_REPOSITORY"
+          # regular files only: COPR leaves per-chroot directories (with logs, .src.rpm) behind
+          find assets -maxdepth 1 -type f \( -name '*.rpm' -o -name '*.deb' \) -print0 | sort -z > files.list
+          tr '\0' '\n' < files.list
+          xargs -0 gh release upload "$TAG" --clobber --repo "$GITHUB_REPOSITORY" < files.list
