@@ -27,10 +27,11 @@ values = {
     "@DEPS@": "\n".join(f'  depends_on "{d}"' for d in deps.split()),
 }
 # dependencies from other taps are not fetched by Homebrew unless that tap was added explicitly
-taps = sorted({"/".join(d.split("/")[:2]) for d in deps.split() if d.count("/") == 2})
+external = sorted(d for d in deps.split() if d.count("/") == 2)
+taps = sorted({"/".join(d.split("/")[:2]) for d in external})
 caveats = ""
 if taps:
-    lines = "\n".join(f"      brew tap {t}" for t in taps)
+    lines = "\n".join([f"      brew tap {t}" for t in taps] + [f"      brew trust --formula {d}" for d in external])
     caveats = f"  def caveats\n    <<~EOS\n      This formula depends on formulae from other taps, to be added beforehand:\n{lines}\n    EOS\n  end\n\n"
 text = open(template).read().replace("@CAVEATS@\n", caveats)
 for key, value in values.items():

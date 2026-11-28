@@ -206,6 +206,9 @@ jobs:
           conf=$PWD/.github/packaging/homebrew/addons.conf
           grep -vE '^(#|$)' "$conf" | cut -d'|' -f5 | tr ' ' '\n' | awk -F/ 'NF==3 {print $1"/"$2}' | sort -u |
             while read -r dep_tap; do brew tap "$dep_tap"; done
+          # Homebrew also requires an explicit trust of the formulae taken from other taps
+          grep -vE '^(#|$)' "$conf" | cut -d'|' -f5 | tr ' ' '\n' | awk -F/ 'NF==3' | sort -u |
+            while read -r dep_formula; do brew trust --formula "$dep_formula"; done
           failed=""
           for addon in $(grep -vE '^(#|$)' "$conf" | cut -d'|' -f1); do
             if brew install --build-from-source --verbose "$TAP/cepgen-$addon" && brew test "$TAP/cepgen-$addon"; then
