@@ -5,6 +5,10 @@
 
 <ppa> is the dput target ("ppa:owner/name"). Matches the version scheme of ppa-source, i.e.
 <version>-0ppa<rev>~<series>1. Anonymous access is enough for a public PPA. Exits non-zero on timeout or build failure.
+
+Only the architectures listed in PPA_ARCHES (default "amd64 arm64") are waited for and downloaded: Launchpad also builds
+for the slower ones (armhf, ppc64el, riscv64, s390x...) unless they are disabled in the PPA settings, and waiting for
+those can take hours.
 """
 import os, re, sys, time, urllib.request
 from launchpadlib.launchpad import Launchpad
@@ -12,6 +16,8 @@ from launchpadlib.launchpad import Launchpad
 ppa, tag, outdir, series_list = sys.argv[1:5]
 rev = sys.argv[5] if len(sys.argv) > 5 else "1"
 timeout = int(os.environ.get("PPA_TIMEOUT", 3600))
+upload_timeout = int(os.environ.get("PPA_UPLOAD_TIMEOUT", 1200))  # an accepted upload shows up within minutes
+arches = set(os.environ.get("PPA_ARCHES", "amd64 arm64").split())
 
 version = re.sub(r"[-_]", ".", re.sub(r"[-_.]?(pre|rc|alpha|beta)", r"~\1", tag.removeprefix("v"), count=1))
 owner, name = ppa.removeprefix("ppa:").split("/", 1)
@@ -19,21 +25,32 @@ lp = Launchpad.login_anonymously("cepgen-release-assets", "production", version=
 archive = lp.people[owner].getPPAByName(name=name)
 os.makedirs(outdir, exist_ok=True)
 
+last_status = {}
 pending = {s: f"{version}-0ppa{rev}~{s}1" for s in series_list.split()}
-deadline = time.time() + timeout
+start = time.time()
+deadline = start + timeout
 while pending:
     for series, debver in list(pending.items()):
         src = archive.getPublishedSources(source_name="cepgen", version=debver, exact_match=True)
         if not len(src):
+            if time.time() > start + upload_timeout:
+                sys.exit(f"{series}: {debver} is not in the PPA {upload_timeout // 60} min after the upload: it was most "
+                         "likely rejected by Launchpad (see the e-mail sent to the signing key's address; a re-tagged "
+                         "release changes the contents of the .orig tarball, which the PPA refuses to replace)")
             continue
-        builds = src[0].getBuilds()
+        builds = [b for b in src[0].getBuilds() if b.arch_tag in arches]
         states = {b.buildstate for b in builds}
+        status = f"{series}: " + ", ".join(sorted(f"{b.arch_tag}={b.buildstate}" for b in builds))
+        if status != last_status.get(series):  # report progress, but only when it changes
+            print(status, flush=True)
+            last_status[series] = status
         if any(s in ("Failed to build", "Dependency wait", "Chroot problem") for s in states):
             sys.exit(f"{series}: build failed ({states})")
         if not len(builds) or states != {"Successfully built"}:
             continue
         # archive.getPublishedBinaries() has no source_name filter: ask the source publication for its own binaries
-        bins = [b for b in src[0].getPublishedBinaries() if b.status == "Published"]
+        bins = [b for b in src[0].getPublishedBinaries()
+                if b.status == "Published" and b.distro_arch_series_link.rsplit("/", 1)[-1] in arches]
         if not bins:
             continue  # built, not yet published
         for b in bins:
