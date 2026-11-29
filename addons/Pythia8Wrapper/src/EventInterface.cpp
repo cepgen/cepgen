@@ -169,7 +169,7 @@ void EventInterface::update(Particle::Role role, const hadr::Fragments& fragment
     auto& particle = cepgen_event_.addParticle(role).get();
     particle.setIntegerPdgId(fragment.pdg_id)
         .setStatus(fragment.stable ? Particle::Status::FinalState : Particle::Status::Resonance)
-        .setMomentum(Momentum(fragment.momentum).lorentzBoost(system_momentum), /*off_shell=*/true);
+        .setMomentum(fragment.momentum.boosted(system_momentum), /*off_shell=*/true);
     const auto particle_id = particle.id();
     const auto mother = identifiers.find(fragment.mother);
     cepgen_event_[particle_id].addMother(cepgen_event_[mother != identifiers.end() ? mother->second : system_id]);

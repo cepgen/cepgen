@@ -239,7 +239,7 @@ namespace cepgen::herwig6 {
         auto& particle = event.addParticle(role).get();
         particle.setIntegerPdgId(fragment.pdg_id)
             .setStatus(fragment.stable ? Particle::Status::FinalState : Particle::Status::Resonance)
-            .setMomentum(Momentum(fragment.momentum).lorentzBoost(system_momentum), /*off_shell=*/true);
+            .setMomentum(fragment.momentum.boosted(system_momentum), /*off_shell=*/true);
         const auto mother = identifiers.find(fragment.mother);
         particle.addMother(event[mother != identifiers.end() ? mother->second : system_id]);
         identifiers[fragment.index] = particle.id();

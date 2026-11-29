@@ -239,10 +239,8 @@ Momentum Momentum::randomThetaPhi(utils::RandomGenerator& rng, const Limits& the
 //--- various getters
 
 std::array<double, 5> Momentum::pVector() const {
-  std::array<double, 5> out;
-  std::copy(begin(), end(), out.begin());
-  out[4] = mass();
-  return out;
+  const auto comp = components();
+  return {comp[0], comp[1], comp[2], comp[3], mass()};
 }
 
 Momentum::operator Vector() const { return Vector{px(), py(), pz(), energy()}; }
@@ -380,6 +378,10 @@ Momentum& Momentum::lorentzBoost(const Momentum& mom) {
         .setPz(pz() + gamma2 * bp * norm_mom.pz() + gamma * norm_mom.pz() * energy())
         .setEnergy(gamma * (energy() + bp));*/
 }
+
+Momentum Momentum::boosted(const Momentum& system) const { return Momentum(*this).lorentzBoost(system); }
+
+Momentum Momentum::boostedToRest(const Momentum& system) const { return Momentum(*this).lorentzBoost(-system); }
 
 Momentum& Momentum::rotatePhi(double phi, double sign) {
   const auto sin_phi = std::sin(phi), cos_phi = std::cos(phi);
