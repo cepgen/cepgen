@@ -92,8 +92,7 @@ public:
       return false;
 
     // lab -> pair rest frame
-    const auto p_tot_inv = Momentum::fromPxPyPzE(-p_tot.px(), -p_tot.py(), -p_tot.pz(), p_tot.energy());
-    const auto p1_rest = Momentum(pair.at(0)->momentum()).lorentzBoost(p_tot_inv);
+    const auto p1_rest = pair.at(0)->momentum().boostedToRest(p_tot);
     const auto p1_norm = p1_rest.p();
     if (p1_norm <= 0.)
       return false;
