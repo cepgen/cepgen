@@ -45,6 +45,9 @@ namespace cepgen {
 
     enum coord_t { X = 0, Y = 1, Z = 2, E = 3 };                                    ///< Coordinates names
     bool operator==(const Momentum&) const;                                         ///< Equality operator
+    /// Component-wise comparison of two 4-momenta, with a tolerance
+    /// \param[in] tolerance Maximal deviation of each component, relative to \f$1+|c|\f$ of the other momentum (in GeV)
+    bool isClose(const Momentum&, double tolerance = 1.e-9) const;
     inline bool operator!=(const Momentum& oth) const { return !operator==(oth); }  ///< Inequality operator
 
     //--- static definitions

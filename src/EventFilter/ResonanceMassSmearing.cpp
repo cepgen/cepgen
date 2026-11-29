@@ -105,20 +105,17 @@ public:
         Momentum::fromPxPyPzM(scale * p1_rest.px(), scale * p1_rest.py(), scale * p1_rest.pz(), m1);
     const auto p2_new_rest =
         Momentum::fromPxPyPzM(-scale * p1_rest.px(), -scale * p1_rest.py(), -scale * p1_rest.pz(), m2);
-    const auto p1_new = Momentum(p1_new_rest).lorentzBoost(p_tot);  // rest frame -> lab
-    const auto p2_new = Momentum(p2_new_rest).lorentzBoost(p_tot);
+    // rest frame -> lab
+    const auto p1_new = p1_new_rest.boosted(p_tot), p2_new = p2_new_rest.boosted(p_tot);
 
     // event record consistency: four-momentum of pair must match central system of the record
     auto reference = p_tot;
     if (event.hasRole(Particle::Role::Intermediate))
       reference = event.oneWithRole(Particle::Role::Intermediate).momentum();
-    const auto delta_comp = (p1_new + p2_new - reference).pVector(), ref_comp = reference.pVector();
-    for (size_t i = 0; i < 4; ++i)
-      if (std::fabs(delta_comp[i]) > kMomentumTolerance * (1. + std::fabs(ref_comp[i]))) {
-        CG_WARNING("ResonanceMassSmearing:run")
-            << "Four-momentum not conserved by the mass smearing (component " << i << ").";
-        return false;
-      }
+    if (!(p1_new + p2_new).isClose(reference, kMomentumTolerance)) {
+      CG_WARNING("ResonanceMassSmearing:run") << "Four-momentum not conserved by the mass smearing.";
+      return false;
+    }
     pair.at(0)->setMomentum(p1_new, true);  // particles carry no separate mass
     pair.at(1)->setMomentum(p2_new, true);  // (invariant mass of their four-momentum, kept off-shell here)
     event.metadata["resonanceMassSmearing:m1"] = static_cast<float>(m1);

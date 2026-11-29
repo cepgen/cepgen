@@ -65,6 +65,14 @@ bool Momentum::operator==(const Momentum& oth) const {
   return px() == oth.px() && py() == oth.py() && pz() == oth.pz() && energy() == oth.energy();
 }
 
+bool Momentum::isClose(const Momentum& oth, double tolerance) const {
+  const auto lhs = components(), rhs = oth.components();
+  for (size_t i = 0; i < lhs.size(); ++i)
+    if (std::fabs(lhs[i] - rhs[i]) > tolerance * (1. + std::fabs(rhs[i])))
+      return false;
+  return true;
+}
+
 //--- static constructors
 
 Momentum Momentum::fromPtEtaPhiE(double pt, double eta, double phi, double e) {
