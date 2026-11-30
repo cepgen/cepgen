@@ -158,7 +158,7 @@ private:
       throw CG_FATAL("GridParameters:setGen") << "Coordinates vector multiplicity is insufficient!";
 
     // main preparation loop
-    utils::ProgressBar progress_bar(grid_->size(), 5);
+    utils::ProgressBar progress_bar(grid_->size());
     auto sum = 0., sum2 = 0., sum2p = 0.;
     for (size_t i = 0; i < grid_->size(); ++i) {
       auto fsum = 0., fsum2 = 0.;
