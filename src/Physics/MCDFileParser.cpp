@@ -1,6 +1,6 @@
 /*
  *  CepGen: a central exclusive processes event generator
- *  Copyright (C) 2019-2025  Laurent Forthomme
+ *  Copyright (C) 2019-2026  Laurent Forthomme
  *
  *  This program is free software: you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -26,6 +26,26 @@
 #include "CepGen/Utils/String.h"
 
 using namespace pdg;
+
+namespace {
+  /// Spin (in units of hbar) deduced from the PDG Monte Carlo numbering scheme, or -1 if it cannot be determined
+  /// \note For (non-exotic) mesons and baryons, the last digit of the identifier is 2J+1.
+  double spinFromPdgId(int pdg_id) {
+    const auto id = std::abs(pdg_id);
+    if ((id >= 1 && id <= 8) || (id >= 11 && id <= 18))  // quarks, leptons and neutrinos
+      return 0.5;
+    if ((id >= 21 && id <= 24) || (id >= 32 && id <= 34))  // gauge bosons (including Z', Z'' and W')
+      return 1.;
+    if (id == 25 || (id >= 35 && id <= 37))  // Higgs bosons
+      return 0.;
+    if (id == 130 || id == 310)  // long- and short-lived neutral kaons
+      return 0.;
+    if (id > 100 && id < 1000000)
+      if (const auto n_j = id % 10; n_j >= 1)
+        return (n_j - 1) * 0.5;
+    return -1.;
+  }
+}  // namespace
 
 const std::unordered_map<std::string, short> MCDFileParser::MAP_CHARGE_STR = {
     {"-", -3}, {"--", -6}, {"+", +3}, {"++", +6}, {"0", 0}, {"-1/3", -1}, {"-2/3", -2}, {"+1/3", +1}, {"+2/3", +2}};
@@ -65,13 +85,13 @@ void MCDFileParser::parse(const std::string& path) {
       std::string charge_int;
       while (std::getline(oss_ch, charge_int, ',')) {  // split by ','
         if (MAP_CHARGE_STR.count(charge_int) == 0)
-          throw CG_FATAL("MCDFileParser") << "Failed to retrieve an integer charge "
+          throw CG_ERROR("MCDFileParser") << "Failed to retrieve an integer charge "
                                           << "for string \"" << charge_int << "\"!";
         charges.emplace_back(MAP_CHARGE_STR.at(charge_int));
       }
     }
     if (pdg_ids.size() != charges.size())
-      throw CG_FATAL("MCDFileParser") << "Error while parsing the MCD file \"" << path << "\".\n\t"
+      throw CG_ERROR("MCDFileParser") << "Error while parsing the MCD file \"" << path << "\".\n\t"
                                       << "Invalid PDG ids / charges vectors sizes: " << pdg_ids.size()
                                       << " != " << charges.size() << ".";
     cepgen::ParticleProperties prop;
@@ -80,9 +100,9 @@ void MCDFileParser::parse(const std::string& path) {
     prop.colours = 1;
     prop.mass = mass;
     prop.width = width;
-    prop.fermion = false;
     for (size_t i = 0; i < pdg_ids.size(); ++i) {
       prop.pdgid = static_cast<cepgen::pdgid_t>(pdg_ids.at(i));
+      prop.spin = spinFromPdgId(pdg_ids.at(i));
       if (const auto ch = charges.at(i); ch != 0)
         prop.charges = {ch, -ch};
       switch (pdg_ids.at(i)) {
@@ -93,19 +113,9 @@ void MCDFileParser::parse(const std::string& path) {
         case 5:
         case 6:
           prop.colours = 3;
-          prop.fermion = true;
-          break;
-        case 11:  // then move to leptons/neutrinos
-        case 12:
-        case 13:
-        case 14:
-        case 15:
-        case 16:
-          prop.fermion = true;
           break;
         case 21:  // then gluons
           prop.colours = 9;
-          prop.fermion = false;
           break;
         default:  // and finally the rest
           break;

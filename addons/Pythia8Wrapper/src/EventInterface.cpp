@@ -55,7 +55,8 @@ void EventInterface::registerParticle(const Pythia8::Particle& particle) {
   properties.width = particle.mWidth();
   if (const auto charge = particle.chargeType(); charge != 0)  // in units of e/3
     properties.charges = {charge, -charge};
-  properties.fermion = particle.spinType() % 2 == 0;  // spinType = 2s+1
+  if (const auto spin_type = particle.spinType(); spin_type > 0)  // spinType = 2s+1 (0: undefined)
+    properties.spin = 0.5 * (spin_type - 1);
   PDG::get().define(properties);
 }
 

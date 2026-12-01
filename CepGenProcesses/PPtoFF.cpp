@@ -50,7 +50,7 @@ private:
     PPtoPair::prepareFactorisedPhaseSpace();
     const auto cs_prop = PDG::get()(central().at(0));
     // define central particle properties and couplings with partons
-    if (!cs_prop.fermion || cs_prop.charges.empty())
+    if (!cs_prop.fermion() || cs_prop.charges.empty())
       throw CG_FATAL("PPtoFF:prepare") << "Invalid fermion pair selected: " << cs_prop << ".";
     if (method_ == Mode::helicity) {
       if (!amplitudes_->hasAAFF())

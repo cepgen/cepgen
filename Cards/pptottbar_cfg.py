@@ -7,7 +7,7 @@ from Config.generator_cfi import generator
 
 #--- redefinition of top to modify its bare mass
 #from Config.PDG_cfi import registerParticle
-#registerParticle(6, 'top', mass=174., charge=2./3., fermion=True)
+#registerParticle(6, 'top', mass=174., charge=2./3., spin=0.5)
 
 
 process = kt.process.clone('pptoff',  # process definition

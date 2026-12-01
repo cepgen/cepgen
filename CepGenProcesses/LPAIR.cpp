@@ -80,7 +80,7 @@ public:
   double computeWeight() override;
 
   void prepareKinematics() override {
-    if (!pair_.fermion || pair_.charges.empty() || pair_.integerCharge() == 0)
+    if (!pair_.fermion() || pair_.charges.empty() || pair_.integerCharge() == 0)
       throw CG_FATAL("LPAIR:prepareKinematics") << "Invalid charged fermion pair selected: " << pair_ << ".";
     ml_ = pair_.mass;
     ml2_ = ml_ * ml_;

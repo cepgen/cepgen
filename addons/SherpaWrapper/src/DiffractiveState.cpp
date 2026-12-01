@@ -74,7 +74,8 @@ namespace cepgen::sherpa {
       properties.width = particle.Width();
       if (const auto charge = particle.IntCharge(); charge != 0)  // in units of e/3 for both Sherpa and CepGen
         properties.charges = {charge, -charge};
-      properties.fermion = particle.IsFermion();
+      if (particle.IsFermion())  // only the statistics is known here: assume spin 1/2
+        properties.spin = 0.5;
       PDG::get().define(properties);
     }
 

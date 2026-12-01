@@ -39,7 +39,7 @@ int main(int argc, char* argv[]) {
     const auto cg_prop = cepgen::PDG::get()(part.first);
     const auto name = part.second + "/" + cepgen::PDG::get().name(part.first);
     CG_TEST_EQUAL(mg_prop.pdgid, std::labs(part.first), name + " PDG");
-    CG_TEST_EQUAL(mg_prop.fermion, cg_prop.fermion, name + " fermion/boson");
+    CG_TEST_EQUAL(mg_prop.fermion(), cg_prop.fermion(), name + " fermion/boson");
     CG_TEST_EQUIV(mg_prop.mass, cg_prop.mass, name + " mass");
     CG_TEST_EQUIV(mg_prop.width, cg_prop.width, name + " width");
     CG_TEST_EQUAL(mg_prop.charges, cg_prop.charges, name + " charges");

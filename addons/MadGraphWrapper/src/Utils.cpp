@@ -157,7 +157,8 @@ namespace cepgen::mg5amc {
           props.charges.emplace_back(-ch);
       }
     }
-    props.fermion = plist_part.get<int>("spin", 0) % 2 == 0;
+    if (const auto spin_type = plist_part.get<int>("spin", 0); spin_type > 0)  // MG5 spin: 2s+1
+      props.spin = 0.5 * (spin_type - 1);
     CG_DEBUG("MadGraphInterface:describeParticle")
         << "Particle '" << particle_name << "' of model '" << physics_model
         << "' was successfully described from MG5 with properties: " << props << ".";

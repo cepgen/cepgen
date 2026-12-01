@@ -30,7 +30,7 @@ int main(int argc, char* argv[]) {
   cepgen::initialise();
   {
     auto particle_properties = cepgen::ParticleProperties{};
-    particle_properties.fermion = true;
+    particle_properties.spin = 0.5;
     particle_properties.name = "laurenton"s;
     particle_properties.pdgid = 42;
     particle_properties.mass = 42.4242;
