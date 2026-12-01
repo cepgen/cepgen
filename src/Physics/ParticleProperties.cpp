@@ -37,7 +37,7 @@ ParticleProperties::ParticleProperties(const ParametersList& params) : SteeredOb
       .add("charges", charges)
       .add("spin", spin);
   if (hasSpin() && std::fabs(2. * spin - std::round(2. * spin)) > 1.e-9)
-    throw CG_FATAL("ParticleProperties") << "Invalid spin for particle '" << name << "': " << spin
+    throw CG_ERROR("ParticleProperties") << "Invalid spin for particle '" << name << "': " << spin
                                          << ". It must be a multiple of 1/2.";
 }
 
