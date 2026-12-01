@@ -1,6 +1,6 @@
 /*
  *  CepGen: a central exclusive processes event generator
- *  Copyright (C) 2017-2025  Laurent Forthomme
+ *  Copyright (C) 2017-2026  Laurent Forthomme
  *
  *  This program is free software: you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -36,13 +36,15 @@ namespace cepgen {
                                 double _mass = -1.,
                                 double _width = -1.,
                                 const std::vector<int>& _charges = {},
-                                bool _fermion = false);
+                                double _spin = -1.);
 
     static ParametersDescription description();
 
     friend std::ostream& operator<<(std::ostream&, const ParticleProperties&);
 
-    short integerCharge() const;  ///< Integer charge, in \f$e\f$/3
+    short integerCharge() const;                 ///< Integer charge, in \f$e\f$/3
+    bool hasSpin() const { return spin >= 0.; }  ///< Is the spin defined for this particle?
+    bool fermion() const;                        ///< Is the particle a fermion (half-integer spin)?
 
     pdgid_t pdgid{0ull};         ///< PDG identifier
     std::string name{};          ///< Particle name
@@ -51,7 +53,7 @@ namespace cepgen {
     double mass{0.};             ///< Mass, in GeV/c\f$^2\f$
     double width{0.};            ///< Decay width, in GeV/c\f$^2\f$
     std::vector<int> charges{};  ///< Electric charges, in \f$e\f$/3
-    bool fermion{false};         ///< Is the particle a fermion?
+    double spin{-1.};            ///< Spin (in units of \f$\hbar\f$, multiple of 1/2); negative if not defined
   };
 }  // namespace cepgen
 

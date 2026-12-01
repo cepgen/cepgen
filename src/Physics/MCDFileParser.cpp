@@ -80,7 +80,7 @@ void MCDFileParser::parse(const std::string& path) {
     prop.colours = 1;
     prop.mass = mass;
     prop.width = width;
-    prop.fermion = false;
+    prop.spin = -1;
     for (size_t i = 0; i < pdg_ids.size(); ++i) {
       prop.pdgid = static_cast<cepgen::pdgid_t>(pdg_ids.at(i));
       if (const auto ch = charges.at(i); ch != 0)
@@ -93,7 +93,7 @@ void MCDFileParser::parse(const std::string& path) {
         case 5:
         case 6:
           prop.colours = 3;
-          prop.fermion = true;
+          prop.spin = 0.5;
           break;
         case 11:  // then move to leptons/neutrinos
         case 12:
@@ -101,11 +101,11 @@ void MCDFileParser::parse(const std::string& path) {
         case 14:
         case 15:
         case 16:
-          prop.fermion = true;
+          prop.spin = 0.5;
           break;
         case 21:  // then gluons
           prop.colours = 9;
-          prop.fermion = false;
+          prop.spin = 1.;
           break;
         default:  // and finally the rest
           break;

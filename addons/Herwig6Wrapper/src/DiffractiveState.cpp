@@ -66,7 +66,7 @@ namespace cepgen::herwig6 {
       properties.width = hwprop_.rltim[id] > 0. ? constants::HBAR / hwprop_.rltim[id] : 0.;
       if (const auto charge = (pdg_id < 0 ? -1 : +1) * hwprop_.ichrg[id]; charge != 0)
         properties.charges = {charge, -charge};
-      properties.fermion = std::fmod(hwprop_.rspin[id], 1.) != 0.;
+      properties.spin = hwprop_.rspin[id];
       PDG::get().define(properties);
     }
   }  // namespace

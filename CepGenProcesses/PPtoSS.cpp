@@ -52,7 +52,7 @@ private:
   void prepareFactorisedPhaseSpace() override {
     PPtoPair::prepareFactorisedPhaseSpace();
     const auto& cs_prop = PDG::get()(central().at(0));
-    if (cs_prop.fermion)
+    if (cs_prop.fermion())
       throw CG_FATAL("PPtoSS:prepare") << "Invalid central particle selected (fermion; use 'pptoff' instead): "
                                        << cs_prop << ".";
     if (cs_prop.integerCharge() == 0)
