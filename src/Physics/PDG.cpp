@@ -26,11 +26,11 @@
 using namespace cepgen;
 
 PDG::PDG() {
-  // PDG id, name, description, colour, mass, width, charge, is fermion
-  define(ParticleProperties(invalid, "invalid", "invalid", 0, -1., -1., {}, false));
-  define(ParticleProperties(diffractiveProton, "diff_proton", "p\u002A", 0, 0., 0., {-3, 3}, false));
-  define(ParticleProperties(pomeron, "pomeron", "\u2119", 0, 0., 0., {}, false));
-  define(ParticleProperties(reggeon, "reggeon", "\u211D", 0, 0., 0., {}, false));
+  // PDG id, name, description, colour, mass, width, charge, spin
+  define(ParticleProperties(invalid, "invalid", "invalid", 0, -1., -1., {}, -1.));
+  define(ParticleProperties(diffractiveProton, "diff_proton", "p\u002A", 0, 0., 0., {-3, 3}, 0.5));
+  define(ParticleProperties(pomeron, "pomeron", "\u2119", 0, 0., 0., {}, -1.));
+  define(ParticleProperties(reggeon, "reggeon", "\u211D", 0, 0., 0., {}, -1.));
 }
 
 PDG& PDG::get() {
