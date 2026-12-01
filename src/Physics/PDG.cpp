@@ -1,6 +1,6 @@
 /*
  *  CepGen: a central exclusive processes event generator
- *  Copyright (C) 2013-2025  Laurent Forthomme
+ *  Copyright (C) 2013-2026  Laurent Forthomme
  *
  *  This program is free software: you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -57,7 +57,7 @@ ParticleProperties& PDG::operator[](spdgid_t id) {
 
 void PDG::define(const ParticleProperties& props) {
   if (props.pdgid == PDG::invalid && props.name != "invalid")
-    throw CG_FATAL("PDG:define") << "Trying to define a particle with invalid PDG id: " << props << ".";
+    throw CG_ERROR("PDG:define") << "Trying to define a particle with invalid PDG id: " << props << ".";
   CG_DEBUG("PDG:define").log([&](auto& log) {
     if (has(props.pdgid))
       log << "Updating the properties of a particle with PDG id=" << props.pdgid << ".\n\t"

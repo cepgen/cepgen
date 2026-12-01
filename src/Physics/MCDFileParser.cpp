@@ -85,13 +85,13 @@ void MCDFileParser::parse(const std::string& path) {
       std::string charge_int;
       while (std::getline(oss_ch, charge_int, ',')) {  // split by ','
         if (MAP_CHARGE_STR.count(charge_int) == 0)
-          throw CG_FATAL("MCDFileParser") << "Failed to retrieve an integer charge "
+          throw CG_ERROR("MCDFileParser") << "Failed to retrieve an integer charge "
                                           << "for string \"" << charge_int << "\"!";
         charges.emplace_back(MAP_CHARGE_STR.at(charge_int));
       }
     }
     if (pdg_ids.size() != charges.size())
-      throw CG_FATAL("MCDFileParser") << "Error while parsing the MCD file \"" << path << "\".\n\t"
+      throw CG_ERROR("MCDFileParser") << "Error while parsing the MCD file \"" << path << "\".\n\t"
                                       << "Invalid PDG ids / charges vectors sizes: " << pdg_ids.size()
                                       << " != " << charges.size() << ".";
     cepgen::ParticleProperties prop;
