@@ -51,6 +51,6 @@ def registerParticle(pdgid: int,
         charges = (int(round(3. * charge)),),
         width = width,
         colours = colour,
-        spin = (0.5 if fermion else -1.) if spin < 0. else spin
+        spin = spin
     )
     print('particle with pdg={} defined: {}'.format(pdgid, globals()['PDG'][name]))
