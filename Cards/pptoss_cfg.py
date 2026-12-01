@@ -6,7 +6,7 @@ from OutputModules.dump_cfi import dump as _dump_output  # periodic event printo
 from OutputModules.text_cfi import text as _text_output  # ASCII histograms
 
 #--- two-photon production of a pair of charged scalars
-registerParticle(2000013, 'smuon_R', mass=100., charge=1., colour=0, fermion=False)
+registerParticle(2000013, 'smuon_R', mass=100., charge=1., colour=0, spin=0.)
 
 process = kt.process.clone('pptoss',
     processParameters = cepgen.Parameters(

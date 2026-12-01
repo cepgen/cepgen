@@ -33,7 +33,7 @@ PDG = Parameters(
 # \param width Decay width (in GeV)
 # \param charge Particle electric charge (in e, may be fractional, e.g. 2./3.)
 # \param colour Colour factor (0 for a colourless particle)
-# \param fermion Is the particle following the fermion statistics?
+# \param spin Particle spin (in units of hbar, multiple of 1/2); negative if not defined. Half-integer spin: fermion
 # \note The C++ particle properties store the electric charge as a list of integers, in units of e/3, under the key
 #  'charges', and the colour factor under the key 'colours'.
 def registerParticle(pdgid: int,
@@ -42,7 +42,7 @@ def registerParticle(pdgid: int,
                      width: float=0.,
                      charge: float=0.,
                      colour: int=1,
-                     fermion: bool=False):
+                     spin: float=-1.):
     globals()['PDG'][name] = Parameters(
         name = name,
         description = name,
@@ -51,6 +51,6 @@ def registerParticle(pdgid: int,
         charges = (int(round(3. * charge)),),
         width = width,
         colours = colour,
-        fermion = fermion
+        spin = (0.5 if fermion else -1.) if spin < 0. else spin
     )
     print('particle with pdg={} defined: {}'.format(pdgid, globals()['PDG'][name]))

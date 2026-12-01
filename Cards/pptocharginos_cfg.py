@@ -8,7 +8,7 @@ from OutputModules.text_cfi import text as _text_output # ASCII histograms
 #--- two-photon production of a chargino pair, gamma gamma -> chi_1^+ chi_1^-
 # A chargino is a charged Dirac fermion: its photon coupling only depends on its charge and mass, i.e. the process is
 # the same as gamma gamma -> f fbar, for a (colourless) fermion of charge +-1 and mass m(chi_1^+).
-registerParticle(1000024, 'chargino_1', mass=150., charge=1., colour=0, fermion=True)
+registerParticle(1000024, 'chargino_1', mass=150., charge=1., colour=0, spin=0.5)
 
 process = kt.process.clone('pptoff',
     processParameters = cepgen.Parameters(

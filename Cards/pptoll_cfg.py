@@ -8,7 +8,7 @@ from OutputModules.dump_cfi import dump as _dump_output # periodic event printou
 from OutputModules.text_cfi import text as _text_output # ASCII histograms
 
 #--- example of an auxiliary particles definition
-#registerParticle(1000001, 'sd_l', mass=100., charge=1., fermion=True) # right now, only fermionic coupling handled
+#registerParticle(1000001, 'sd_l', mass=100., charge=1., spin=0.5) # right now, only fermionic coupling handled
 
 process = kt.process.clone('pptoff',
     processParameters = cepgen.Parameters(
