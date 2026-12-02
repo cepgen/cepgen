@@ -62,6 +62,9 @@ void PPtoPair::prepareFactorisedPhaseSpace() {
     amplitudes_ = amplitudes::HelicityAmplitudesFactory::get().build(steer<ParametersList>("model"));
   mx12_ = cs_prop.mass * cs_prop.mass;
   mx22_ = std::pow(PDG::get()(central().at(central().size() > 1 ? 1 : 0)).mass, 2);
+  if (method_ != Mode::helicity && mx12_ != mx22_)
+    throw CG_FATAL("PPtoPair:prepare") << "Central particles of different masses are only supported by the helicity "
+                                          "amplitudes method (method 2).";
   qx2_ = std::pow(cs_prop.integerCharge() * (1. / 3), 2);
   const auto generate_coupling = [this, &cs_prop](const pdgid_t& parton_id) -> std::function<double(double)> {
     switch (parton_id) {
@@ -119,6 +122,10 @@ double PPtoPair::offShellME() const {
   return 0.;
 }
 
+bool PPtoPair::aboveThreshold(double s_hat) const {
+  return s_hat > std::pow(std::sqrt(mx12_) + std::sqrt(mx22_), 2);
+}
+
 double PPtoPair::helicityME() const {
   if (!partonsKtFactorised())  // no photon kT: no preferred photon polarisation direction
     return unpolarisedHelicityME();
@@ -127,7 +134,7 @@ double PPtoPair::helicityME() const {
   if (q1().pt2() == 0. || q2().pt2() == 0.)
     return 0.;
   const auto s_hat = shat();
-  if (s_hat <= std::pow(std::sqrt(mx12_) + std::sqrt(mx22_), 2))
+  if (!aboveThreshold(s_hat))
     return 0.;
   const amplitudes::Kinematics kin(s_hat, that(), uhat(), mx12_, mx22_);
   // the helicity amplitudes are defined in the scattering plane: polarisations are taken relative to the pair azimuth
@@ -156,7 +163,7 @@ double PPtoPair::unpolarisedHelicityME() const {
   // collinear (on-shell, unpolarised) photons: the squared helicity amplitudes are averaged over the four incoming
   // photon helicity combinations (a basis-independent unpolarised limit of the linear-polarisation sum used for the kT case)
   const auto s_hat = shat();
-  if (s_hat <= std::pow(std::sqrt(mx12_) + std::sqrt(mx22_), 2))
+  if (!aboveThreshold(s_hat))
     return 0.;
   const auto t_hat = that();
   const amplitudes::Kinematics kin(s_hat, t_hat, uhat(), mx12_, mx22_);

@@ -48,6 +48,8 @@ namespace cepgen::proc {
 
     void prepareFactorisedPhaseSpace() override;
     double offShellME() const;
+    /// Is the partonic centre-of-mass energy above the central pair production threshold?
+    bool aboveThreshold(double s_hat) const;
     double helicityME() const;
     /// Helicity amplitudes matrix element for collinear (on-shell, unpolarised) incoming photons
     double unpolarisedHelicityME() const;
