@@ -32,9 +32,8 @@ using namespace cepgen;
 using namespace cepgen::proc;
 using namespace std::string_literals;
 
-PPtoPair::PPtoPair(const ParametersList& params, const PolarisationState& polarisation, bool self_conjugate)
-    : cepgen::proc::FactorisedProcess(params,
-                                      buildPdgIdsPair(params.get<ParticleProperties>("pair").pdgid, self_conjugate)),
+PPtoPair::PPtoPair(const ParametersList& params, const PolarisationState& polarisation, const spdgids_t& central)
+    : cepgen::proc::FactorisedProcess(params, central),
       osp_(steer<ParametersList>("offShellParameters")),
       polarisation_state_(polarisation),
       method_(steerAs<int, Mode>("method")) {}
@@ -61,7 +60,8 @@ void PPtoPair::prepareFactorisedPhaseSpace() {
   // define central particle properties and couplings with partons
   if (method_ == Mode::helicity)
     amplitudes_ = amplitudes::HelicityAmplitudesFactory::get().build(steer<ParametersList>("model"));
-  mx2_ = cs_prop.mass * cs_prop.mass;
+  mx12_ = cs_prop.mass * cs_prop.mass;
+  mx22_ = std::pow(PDG::get()(central().at(central().size() > 1 ? 1 : 0)).mass, 2);
   qx2_ = std::pow(cs_prop.integerCharge() * (1. / 3), 2);
   const auto generate_coupling = [this, &cs_prop](const pdgid_t& parton_id) -> std::function<double(double)> {
     switch (parton_id) {
@@ -127,9 +127,9 @@ double PPtoPair::helicityME() const {
   if (q1().pt2() == 0. || q2().pt2() == 0.)
     return 0.;
   const auto s_hat = shat();
-  if (s_hat <= 4. * mx2_)
+  if (s_hat <= std::pow(std::sqrt(mx12_) + std::sqrt(mx22_), 2))
     return 0.;
-  const amplitudes::Kinematics kin(mx2_, s_hat, that(), uhat());
+  const amplitudes::Kinematics kin(mx12_, mx22_, s_hat, that(), uhat());
   // the helicity amplitudes are defined in the scattering plane: polarisations are taken relative to the pair azimuth
   const auto phi_pair = std::atan2(pc(0).py() - pc(1).py(), pc(0).px() - pc(1).px());
   const auto e1 = std::polar(1., std::atan2(q1().py(), q1().px()) - phi_pair),
@@ -156,10 +156,10 @@ double PPtoPair::unpolarisedHelicityME() const {
   // collinear (on-shell, unpolarised) photons: the squared helicity amplitudes are averaged over the four incoming
   // photon helicity combinations (a basis-independent unpolarised limit of the linear-polarisation sum used for the kT case)
   const auto s_hat = shat();
-  if (s_hat <= 4. * mx2_)
+  if (s_hat <= std::pow(std::sqrt(mx12_) + std::sqrt(mx22_), 2))
     return 0.;
   const auto t_hat = that();
-  const amplitudes::Kinematics kin(mx2_, s_hat, t_hat, uhat());
+  const amplitudes::Kinematics kin(mx12_, mx22_, s_hat, t_hat, uhat());
   double amat2{0.};
   const auto& polarisations = polarisation_state_.polarisations();
   for (const short lam3 : polarisations.first)

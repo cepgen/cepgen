@@ -34,7 +34,10 @@ using namespace cepgen;
 /// \note The full theoretical description of this process definition may be found in \cite Luszczak:2018ntp.
 class PPtoWW final : public proc::PPtoPair {
 public:
-  explicit PPtoWW(const ParametersList& params) : PPtoPair(params, PolarisationState{polarisationParameters(params)}) {}
+  explicit PPtoWW(const ParametersList& params)
+      : PPtoPair(params,
+                 PolarisationState{polarisationParameters(params)},
+                 {static_cast<spdgid_t>(PDG::W), -static_cast<spdgid_t>(PDG::W)}) {}
 
   proc::ProcessPtr clone() const override { return std::make_unique<PPtoWW>(parameters()); }
 
@@ -79,9 +82,9 @@ private:
       case Mode::onShell: {  // on-shell matrix element (references: Phys.Rev.D 51 (1995) 4738, JHEP 02 (2015) 098)
         const double s_hat = shat(), t_hat = that(), u_hat = uhat();
 
-        const double term1 = 2. * s_hat * (2. * s_hat + 3. * mx2_) / (3. * (mx2_ - t_hat) * (mx2_ - u_hat));
-        const double term2 = 2. * s_hat * s_hat * (s_hat * s_hat + 3. * mx2_ * mx2_) /
-                             (3. * std::pow(mx2_ - t_hat, 2) * std::pow(mx2_ - u_hat, 2));
+        const double term1 = 2. * s_hat * (2. * s_hat + 3. * mx12_) / (3. * (mx12_ - t_hat) * (mx12_ - u_hat));
+        const double term2 = 2. * s_hat * s_hat * (s_hat * s_hat + 3. * mx12_ * mx12_) /
+                             (3. * std::pow(mx12_ - t_hat, 2) * std::pow(mx12_ - u_hat, 2));
 
         return 6. * constants::G_EM_SQ * constants::G_EM_SQ * (1. - term1 + term2) / s_hat / s_hat;
       }

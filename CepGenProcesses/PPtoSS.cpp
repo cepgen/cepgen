@@ -30,7 +30,10 @@ using namespace std::string_literals;
 /// Compute the matrix element for a CE \f$\gamma\gamma\rightarrow S^+S^-\f$ process, with \f$S\f$ a charged scalar
 class PPtoSS final : public cepgen::proc::PPtoPair {
 public:
-  explicit PPtoSS(const ParametersList& params) : PPtoPair(params, PolarisationState{PolarisationState::Mode::LL}) {}
+  explicit PPtoSS(const ParametersList& params)
+      : PPtoPair(params,
+                 PolarisationState{PolarisationState::Mode::LL},
+                 spdgids_t{steer<ParticleProperties>("pair").pdgid, -steer<ParticleProperties>("pair").pdgid}) {}
 
   proc::ProcessPtr clone() const override { return std::make_unique<PPtoSS>(parameters()); }
 
@@ -76,8 +79,8 @@ private:
   double computeFactorisedMatrixElement() override {
     switch (method_) {
       case Mode::onShell: {
-        const double s_hat = shat(), t_hat = that(), u_hat = uhat();            // buffer Mandelstam variables
-        const auto d = 4. * (t_hat - mx2_) * (u_hat - mx2_) / (s_hat * s_hat);  // = 1-beta^2 cos^2(theta)
+        const double s_hat = shat(), t_hat = that(), u_hat = uhat();              // buffer Mandelstam variables
+        const auto d = 4. * (t_hat - mx12_) * (u_hat - mx12_) / (s_hat * s_hat);  // = 1-beta^2 cos^2(theta)
         if (!utils::positive(d))
           return 0.;
         const auto q = std::sqrt(std::fabs(t_hat));  // t-hat negative in region of interest
@@ -85,7 +88,7 @@ private:
         if (!utils::positive(prefactor))
           return 0.;
 
-        const auto one_minus_beta2 = 4. * mx2_ / s_hat, beta2_sin2 = d - one_minus_beta2;
+        const auto one_minus_beta2 = 4. * mx12_ / s_hat, beta2_sin2 = d - one_minus_beta2;
         return 2. * prefactor * (one_minus_beta2 * one_minus_beta2 + beta2_sin2 * beta2_sin2) / (d * d) /
                (s_hat * s_hat);
       }
@@ -102,7 +105,7 @@ private:
       double zp, double zm, double q2, const Momentum& vec_pho, const Momentum& vec_qt) const override {
     const auto vec_kt = Momentum(zm * pc(0) - zp * pc(1)).transverse();
     const auto phi_p = vec_kt + zp * vec_qt, phi_m = vec_kt - zm * vec_qt;
-    const auto zpm = zp * zm, eps2 = mx2_ + zpm * q2;
+    const auto zpm = zp * zm, eps2 = mx12_ + zpm * q2;
 
     const auto kp = 1. / (phi_p.pt2() + eps2), km = 1. / (phi_m.pt2() + eps2);
     const auto phi = Momentum(kp * phi_p - km * phi_m).setEnergy(kp - km);
