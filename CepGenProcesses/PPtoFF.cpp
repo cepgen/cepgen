@@ -35,7 +35,8 @@ public:
   explicit PPtoFF(const ParametersList& params)
       : PPtoPair(params,
                  PolarisationState{PolarisationState::Mode::TT},
-                 spdgids_t{steer<ParticleProperties>("pair").pdgid, -steer<ParticleProperties>("pair").pdgid}) {}
+                 spdgids_t{+static_cast<spdgid_t>(steer<ParticleProperties>("pair").pdgid),
+                           -static_cast<spdgid_t>(steer<ParticleProperties>("pair").pdgid)}) {}
 
   proc::ProcessPtr clone() const override { return std::make_unique<PPtoFF>(parameters()); }
 

@@ -33,7 +33,8 @@ public:
   explicit PPtoSS(const ParametersList& params)
       : PPtoPair(params,
                  PolarisationState{PolarisationState::Mode::LL},
-                 spdgids_t{steer<ParticleProperties>("pair").pdgid, -steer<ParticleProperties>("pair").pdgid}) {}
+                 spdgids_t{+static_cast<spdgid_t>(steer<ParticleProperties>("pair").pdgid),
+                           -static_cast<spdgid_t>(steer<ParticleProperties>("pair").pdgid)}) {}
 
   proc::ProcessPtr clone() const override { return std::make_unique<PPtoSS>(parameters()); }
 
@@ -48,10 +49,6 @@ public:
   }
 
 private:
-  static spdgids_t make_pdgids_pair(pdgid_t pair) {
-    return spdgids_t{static_cast<spdgid_t>(pair), -static_cast<spdgid_t>(pair)};
-  }
-
   void prepareFactorisedPhaseSpace() override {
     PPtoPair::prepareFactorisedPhaseSpace();
     const auto& cs_prop = PDG::get()(central().at(0));
