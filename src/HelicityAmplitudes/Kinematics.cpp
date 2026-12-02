@@ -34,7 +34,7 @@ namespace {
   }
 }  // namespace
 
-Kinematics::Kinematics(double mx12, double mx22, double s_hat, double t_hat, double u_hat)
+Kinematics::Kinematics(double s_hat, double t_hat, double u_hat, double mx12, double mx22)
     : shat(s_hat),
       that(t_hat),
       uhat(u_hat),
@@ -51,7 +51,7 @@ Kinematics::Kinematics(double mx12, double mx22, double s_hat, double t_hat, dou
 }
 
 Kinematics Kinematics::fromSCosTheta(double shat, double cos_theta, double mx12, double mx22) {
-  Kinematics kin(mx12, mx22, shat, 0., 0.);
+  Kinematics kin(shat, 0., 0., mx12, mx22);
   kin.setCosTheta(cos_theta);
   return kin;
 }

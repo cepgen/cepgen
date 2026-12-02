@@ -27,10 +27,14 @@ namespace cepgen::amplitudes {
   class Kinematics {
   public:
     /// Kinematics of a two-to-two process with two outgoing particles of different (squared) masses
+    /// \param[in] s_hat Partonic centre-of-mass energy squared [GeV^2]
+    /// \param[in] t_hat First Mandelstam variable [GeV^2]
+    /// \param[in] u_hat Second Mandelstam variable [GeV^2]
     /// \param[in] mx12 Squared mass of the first outgoing particle (the one defining the polar angle) [GeV^2]
     /// \param[in] mx22 Squared mass of the second outgoing particle [GeV^2]
     /// \note The polar angle is the one of the first outgoing particle w.r.t. the first incoming particle
-    explicit Kinematics(double mx12, double mx22, double s_hat, double t_hat, double u_hat);
+    /// \note The kinematics are only meaningful above the production threshold \f$(m_1+m_2)^2\f$
+    explicit Kinematics(double s_hat, double t_hat, double u_hat, double mx12, double mx22);
 
     /// Build a kinematics block from its angular and momenta information
     static Kinematics fromSCosTheta(double shat, double cos_theta, double mx12, double mx22);

@@ -40,7 +40,7 @@ int main() {
       const auto m2 = mass * mass, beta = std::sqrt(1. - 4. * m2 / s_hat), e = 0.5 * std::sqrt(s_hat), p = e * beta,
                  cth = std::cos(theta);
       const auto t_hat = m2 - 2. * e * (e - p * cth), u_hat = m2 - 2. * e * (e + p * cth);
-      const amplitudes::Kinematics kin(m2, m2, s_hat, t_hat, u_hat);
+      const amplitudes::Kinematics kin(s_hat, t_hat, u_hat, m2, m2);
 
       double sum_f{0.};
       for (const short l1 : {-1, 1})
@@ -64,7 +64,7 @@ int main() {
         const auto m2 = mass * mass, beta = std::sqrt(1. - 4. * m2 / s_hat), e = 0.5 * std::sqrt(s_hat), p = e * beta,
                    cth = std::cos(theta);
         const auto t_hat = m2 - 2. * e * (e - p * cth), u_hat = m2 - 2. * e * (e + p * cth);
-        const amplitudes::Kinematics kin(m2, m2, s_hat, t_hat, u_hat);
+        const amplitudes::Kinematics kin(s_hat, t_hat, u_hat, m2, m2);
         double sum_s{0.};
         for (const short l1 : {-1, 1})
           for (const short l2 : {-1, 1})

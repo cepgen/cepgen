@@ -129,7 +129,7 @@ double PPtoPair::helicityME() const {
   const auto s_hat = shat();
   if (s_hat <= std::pow(std::sqrt(mx12_) + std::sqrt(mx22_), 2))
     return 0.;
-  const amplitudes::Kinematics kin(mx12_, mx22_, s_hat, that(), uhat());
+  const amplitudes::Kinematics kin(s_hat, that(), uhat(), mx12_, mx22_);
   // the helicity amplitudes are defined in the scattering plane: polarisations are taken relative to the pair azimuth
   const auto phi_pair = std::atan2(pc(0).py() - pc(1).py(), pc(0).px() - pc(1).px());
   const auto e1 = std::polar(1., std::atan2(q1().py(), q1().px()) - phi_pair),
@@ -159,7 +159,7 @@ double PPtoPair::unpolarisedHelicityME() const {
   if (s_hat <= std::pow(std::sqrt(mx12_) + std::sqrt(mx22_), 2))
     return 0.;
   const auto t_hat = that();
-  const amplitudes::Kinematics kin(mx12_, mx22_, s_hat, t_hat, uhat());
+  const amplitudes::Kinematics kin(s_hat, t_hat, uhat(), mx12_, mx22_);
   double amat2{0.};
   const auto& polarisations = polarisation_state_.polarisations();
   for (const short lam3 : polarisations.first)
