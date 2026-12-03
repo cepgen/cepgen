@@ -54,7 +54,7 @@ namespace cepgen::amplitudes {
     /// \param[in] e2 Direction of the second photon polarisation, as a unit complex number \f$e^{i\phi_2}\f$
     /// \note Both directions are expected relative to the azimuthal angle of the outgoing pair, as the underlying
     ///       helicity amplitudes are defined in the scattering plane.
-    std::complex<double> amplitudeLinearPolarisations(const Kinematics& kin,
+    virtual std::complex<double> amplitudeLinearPolarisations(const Kinematics& kin,
                                                       short lam3,
                                                       short lam4,
                                                       const std::complex<double>& e1,
@@ -62,6 +62,7 @@ namespace cepgen::amplitudes {
 
     virtual bool hasAAWW() const { return false; }
     virtual bool hasAAZZ() const { return false; }
+    virtual bool hasAAAZ() const { return false; }
     virtual bool hasAAFF() const { return false; }
     virtual bool hasAASS() const { return false; }
 
