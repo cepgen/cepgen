@@ -127,9 +127,19 @@ private:
   }
   static utils::Piper::Commands drawGraph1D(const utils::Graph1D&, const Mode&, const std::string&);
   static utils::Piper::Commands drawHist1D(const utils::Hist1D&, const Mode&);
+  /// Convert the (small) subset of LaTeX used in CepGen labels into text understood by gnuplot's enhanced mode
   static std::string delatexify(const std::string& tok) {
-    //return "\""s + utils::replaceAll(tok, {{"\\", "\\\\"}}) + "\"";
-    return "'"s + utils::replaceAll(tok, {{"'", "\\'"}}) + "'";
+    return "'"s +
+           utils::replaceAll(tok,
+                             {{"$", ""},          {"\\to", "→"},     {"\\rightarrow", "→"}, {"\\Delta", "Δ"},
+                              {"\\Gamma", "Γ"},  {"\\Lambda", "Λ"}, {"\\Omega", "Ω"},     {"\\Phi", "Φ"},
+                              {"\\Pi", "Π"},     {"\\Psi", "Ψ"},    {"\\Sigma", "Σ"},     {"\\Theta", "Θ"},
+                              {"\\alpha", "α"},  {"\\beta", "β"},   {"\\chi", "χ"},       {"\\delta", "δ"},
+                              {"\\epsilon", "ε"}, {"\\eta", "η"},   {"\\gamma", "γ"},     {"\\lambda", "λ"},
+                              {"\\mu", "μ"},     {"\\nu", "ν"},     {"\\omega", "ω"},     {"\\phi", "φ"},
+                              {"\\pi", "π"},     {"\\psi", "ψ"},    {"\\rho", "ρ"},       {"\\sigma", "σ"},
+                              {"\\tau", "τ"},    {"\\theta", "θ"},  {"'", "\\'"}}) +
+           "'";
   }
 
   const std::string extension_;
