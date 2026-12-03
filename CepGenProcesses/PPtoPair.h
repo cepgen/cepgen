@@ -32,10 +32,8 @@ namespace cepgen::proc {
   /// Compute the 2-to-4 matrix element for a CE \f$\gamma\gamma\rightarrow Xf\bar X\f$ process
   class PPtoPair : public FactorisedProcess {
   public:
-    /// \param[in] self_conjugate is the central particle its own antiparticle (e.g. Z, H)? If so, no antiparticle is emitted
-    explicit PPtoPair(const ParametersList& params,
-                      const PolarisationState& polarisations,
-                      bool self_conjugate = false);
+    /// \param[in] central explicit central system content (e.g. two particles of different masses)
+    explicit PPtoPair(const ParametersList& params, const PolarisationState& polarisations, const spdgids_t& central);
 
     static ParametersDescription description();
 
@@ -50,6 +48,8 @@ namespace cepgen::proc {
 
     void prepareFactorisedPhaseSpace() override;
     double offShellME() const;
+    /// Is the partonic centre-of-mass energy above the central pair production threshold?
+    bool aboveThreshold(double s_hat) const;
     double helicityME() const;
     /// Helicity amplitudes matrix element for collinear (on-shell, unpolarised) incoming photons
     double unpolarisedHelicityME() const;
@@ -84,17 +84,12 @@ namespace cepgen::proc {
     PolarisationState polarisation_state_;
     enum class Mode { onShell = 0, offShell = 1, helicity = 2 } method_;
     std::unique_ptr<const amplitudes::HelicityAmplitudes> amplitudes_;  ///< helicity amplitudes (method 2 only)
-    double mx2_{0.};
+    double mx12_{0.};                                                   ///< squared mass of the first central particle
+    double mx22_{0.};                                                   ///< squared mass of the second central particle
     double qx2_{0.};
     double colour_factor_{1.};
     std::function<double(double)> g_part1_{nullptr};
     std::function<double(double)> g_part2_{nullptr};
-
-  private:
-    static spdgids_t buildPdgIdsPair(pdgid_t pair, bool self_conjugate) {
-      const auto id = static_cast<spdgid_t>(pair);
-      return spdgids_t{id, self_conjugate ? id : -id};
-    }
   };
 }  // namespace cepgen::proc
 #endif

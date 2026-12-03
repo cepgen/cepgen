@@ -23,6 +23,7 @@
 #include "CepGen/Integration/Integrator.h"
 #include "CepGen/Modules/DrawerFactory.h"
 #include "CepGen/Modules/IntegratorFactory.h"
+#include "CepGen/Physics/PDG.h"
 #include "CepGen/Utils/ArgumentsParser.h"
 #include "CepGen/Utils/Drawer.h"
 #include "CepGen/Utils/Graph.h"
@@ -58,7 +59,8 @@ int main(int argc, char* argv[]) {
   const std::vector<short> lambdas = {-1, 0, 1};
   auto dsig_dcosth = [&integrator, &lambdas](
                          const cepgen::amplitudes::HelicityAmplitudes& ampl, double shat, double costh) -> double {
-    const auto kin = cepgen::amplitudes::Kinematics::fromSCosTheta(shat, costh, 80.379);
+    const auto mw = cepgen::PDG::get().mass(cepgen::PDG::W), mw2 = mw * mw;
+    const auto kin = cepgen::amplitudes::Kinematics::fromSCosTheta(shat, costh, mw2, mw2);
     auto dsig = [&ampl, &kin, &lambdas](double theta1, double phi1, double theta2, double phi2) -> double {
       auto l = [](short lam, double theta, double phi) -> std::complex<double> {
         auto dp = [](double theta) -> double { return 0.5 * (1. + cos(theta)) * M_SQRT2; };

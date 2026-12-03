@@ -32,7 +32,7 @@ using namespace cepgen;
 class PPtoZZ final : public proc::PPtoPair {
 public:
   explicit PPtoZZ(const ParametersList& params)
-      : PPtoPair(params, PolarisationState{polarisationParameters(params)}, true) {}
+      : PPtoPair(params, PolarisationState{polarisationParameters(params)}, {PDG::Z, PDG::Z}) {}
 
   proc::ProcessPtr clone() const override { return std::make_unique<PPtoZZ>(parameters()); }
 
