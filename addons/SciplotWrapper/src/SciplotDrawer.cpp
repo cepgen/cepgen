@@ -18,6 +18,7 @@
 
 #include <fstream>
 #include <sciplot/sciplot.hpp>
+#include <variant>
 
 #include "CepGen/Core/Exception.h"
 #include "CepGen/Modules/DrawerFactory.h"
@@ -121,11 +122,19 @@ namespace cepgen::sciplot {
                                 {"\\pi", "π"},    {"\\psi", "ψ"},    {"\\rho", "ρ"},       {"\\sigma", "σ"},
                                 {"\\tau", "τ"},   {"\\theta", "θ"}});
     }
-    void plotAndSave(const std::vector<::sciplot::PlotVariant>& plots,
+    void plotAndSave(std::vector<::sciplot::PlotVariant> plots,
                      const std::string& name,
                      const std::string& title) const {
+      // the figure title is only drawn by Sciplot for multi-plot layouts: set it on each plot instead
+      const auto full_title = "CepGen v"s + version::tag + (!title.empty() ? " - "s + delatexify(title) : ""s);
+      for (auto& plot : plots)
+        std::visit(
+            [this, &full_title](auto& plt) {
+              plt.gnuplot("set title '" + utils::replaceAll(full_title, "'", "''") + "' font '" + font_name_ + "," +
+                          std::to_string(font_size_ - 2) + "'");
+            },
+            plot);
       ::sciplot::Figure fig{{plots}};
-      fig.title("CepGen v" + version::tag + (!title.empty() ? " - "s + delatexify(title) : ""s));
       fig.palette(palette_name_);
       ::sciplot::Canvas canvas{{fig}};
       canvas.size(width_, height_);
