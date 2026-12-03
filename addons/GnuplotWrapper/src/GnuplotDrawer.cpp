@@ -126,7 +126,7 @@ private:
     return cmds;
   }
   static utils::Piper::Commands drawGraph1D(const utils::Graph1D&, const Mode&, const std::string&);
-  static utils::Piper::Commands drawHist1D(const utils::Hist1D&, const Mode&);
+  static utils::Piper::Commands drawHist1D(const utils::Hist1D&, const Mode&, size_t sample_id = 0);
   /// Convert the (small) subset of LaTeX used in CepGen labels into text understood by gnuplot's enhanced mode
   static std::string delatexify(const std::string& tok) {
     return "'"s +
@@ -245,6 +245,7 @@ const GnuplotDrawer& GnuplotDrawer::draw(const utils::DrawableColl& objs,
   auto cmds = preDraw(*objs.at(0), mode);
   cmds += "set title " + delatexify(title);
   std::vector<std::string> plot_cmds, splot_cmds;
+  size_t hist_id = 0;
   for (const auto* obj : objs) {
     if (obj->isGraph1D()) {
       if (const auto* gr = dynamic_cast<const utils::Graph1D*>(obj); gr) {
@@ -266,7 +267,7 @@ const GnuplotDrawer& GnuplotDrawer::draw(const utils::DrawableColl& objs,
       }
     } else if (obj->isHist1D()) {
       if (const auto* hist = dynamic_cast<const utils::Hist1D*>(obj); hist) {
-        auto h_cmds = drawHist1D(*hist, mode);
+        auto h_cmds = drawHist1D(*hist, mode, hist_id++);
         auto it = h_cmds.begin();
         while (it != h_cmds.end())
           if (utils::startsWith(*it, "plot")) {
@@ -308,24 +309,24 @@ utils::Piper::Commands GnuplotDrawer::drawGraph1D(const utils::Graph1D& graph, c
   return cmds;
 }
 
-utils::Piper::Commands GnuplotDrawer::drawHist1D(const utils::Hist1D& hist, const Mode&) {
+utils::Piper::Commands GnuplotDrawer::drawHist1D(const utils::Hist1D& hist, const Mode&, size_t sample_id) {
+  // colour-blind-safe (Okabe-Ito) colours; samples also differ by their marker shape
+  static const std::vector<std::string> kColours{"#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00", "#56B4E9"};
+  // gnuplot point types: open circle, square, up-triangle, diamond and down-triangle
+  static const std::vector<int> kMarkers{6, 4, 8, 12, 10};
   utils::Piper::Commands cmds;
-  auto random_filename = utils::randomString(5);
-  cmds += "set style data histograms";
-  cmds += "set style histogram gap 0.";
-  //cmds += "set style fill solid 1.0 border -1";
-  cmds += "set style fill transparent pattern 2 bo";
-
-  cmds += "$DATA_" + random_filename + " << EOH";
-  for (size_t ibin = 0; ibin < hist.nbins(); ++ibin)
-    cmds += utils::merge(std::vector{hist.binRange(ibin).x(0.5), static_cast<double>(hist.value(ibin))}, "\t");
+  const auto data_name = "$DATA_" + utils::randomString(5);
+  cmds += data_name + " << EOH";
+  for (size_t ibin = 0; ibin < hist.nbins(); ++ibin) {
+    const auto value = hist.value(ibin);
+    cmds += utils::merge(
+        std::vector<double>{hist.binRange(ibin).x(0.5), static_cast<double>(value), value.uncertainty()}, "\t");
+  }
   cmds += "EOH";
-  cmds += "set style data lines";
-  cmds += "set yrange [" + std::to_string(hist.minimum()) + ":" + std::to_string(hist.maximum()) + "]";
-  cmds += "set xtics 1 norangelimit nomirror";
-  cmds += "set style fill solid 0.5 noborder";
-  cmds += "set jitter spread 0.5";
-  cmds += "plot '$DATA_" + random_filename + "' using 1:2 bins=" + std::to_string(hist.nbins()) + " with boxes notitle";
+  cmds += "set xtics nomirror";
+  cmds += "plot '" + data_name + "' using 1:2:3 with yerrorbars linecolor rgb '" +
+          kColours.at(sample_id % kColours.size()) + "' linewidth 2 pointtype " +
+          std::to_string(kMarkers.at(sample_id % kMarkers.size())) + " pointsize 0.8 notitle";
   return cmds;
 }
 REGISTER_DRAWER("gnuplot", GnuplotDrawer);
