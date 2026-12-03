@@ -1,6 +1,6 @@
 /*
  *  CepGen: a central exclusive processes event generator
- *  Copyright (C) 2020-2025  Laurent Forthomme
+ *  Copyright (C) 2020-2026  Laurent Forthomme
  *
  *  This program is free software: you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -19,12 +19,15 @@
 #include <gsl/gsl_blas.h>
 #include <gsl/gsl_linalg.h>
 
+#include <algorithm>
 #include <string>
 
 #include "CepGen/Core/Exception.h"
+#include "CepGen/Physics/Momentum.h"
 #include "CepGen/Utils/Algebra.h"
 
 using namespace cepgen;
+using namespace std::complex_literals;
 
 typedef std::unique_ptr<gsl_permutation, void (*)(gsl_permutation*)> Permutation;
 
@@ -376,5 +379,92 @@ namespace cepgen {
     for (size_t i = 0; i < vec.size(); ++i)
       os << sep << vec(i), sep = ", ";
     return os << ")";
+  }
+}  // namespace cepgen
+
+namespace cepgen {
+  template <size_t N>
+  ComplexVector<N>::ComplexVector(const std::initializer_list<std::complex<double> >& list) {
+    if (list.size() < N)
+      throw CG_ERROR("ComplexVector") << "Failed to initialise a size-" << N << " complex vector with " << list.size()
+                                      << " cooedinate(s).";
+    std::copy(list.begin(), list.end(), this->begin());
+  }
+
+  template <size_t N>
+  ComplexVector<N> ComplexVector<N>::conjugate() const {
+    auto conjugated = *this;
+    for (auto& coord : conjugated)
+      coord = std::conj(coord);
+    return conjugated;
+  }
+
+  template <size_t N>
+  ComplexTensor<N> ComplexTensor<N>::dual() const {
+    static const auto levi_civita = [] {
+      std::array<std::array<std::array<std::array<int, 4>, 4>, 4>, 4> eps{};
+      std::array<int, N> idx;
+      for (size_t n = 0; n < N; ++n)
+        idx[n] = n;  //FIXME std::iota
+      do {           // sign of the permutation, from its number of inversions
+        int inversions = 0;
+        for (size_t i = 0; i < N; ++i)
+          for (size_t j = i + 1; j < N; ++j)
+            inversions += idx[i] > idx[j];
+        eps[idx[0]][idx[1]][idx[2]][idx[3]] = inversions % 2 ? -1 : +1;
+      } while (std::next_permutation(idx.begin(), idx.end()));
+      return eps;
+    }();
+    ComplexTensor<N> out{};
+    for (size_t m = 0; m < N; ++m)
+      for (size_t n = 0; n < N; ++n)
+        for (size_t r = 0; r < N; ++r)
+          for (size_t s = 0; s < N; ++s)
+            if (const auto eps = levi_civita[m][n][r][s]; eps != 0)
+              out[m][n] += 0.5 * eps * kMetric[r] * kMetric[s] * (*this)[r][s];
+    return out;
+  }
+
+  template <size_t N>
+  std::complex<double> ComplexTensor<N>::contract(const ComplexTensor<N>& other) const {
+    std::complex<double> out = 0.;
+    for (size_t m = 0; m < N; ++m)
+      for (size_t n = 0; n < N; ++n)
+        out += kMetric[m] * kMetric[n] * (*this)[m][n] * other[m][n];
+    return out;
+  }
+
+  template struct ComplexVector<4>;
+  template struct ComplexTensor<4>;
+
+  ComplexVector<4> circular(const Momentum& a, const Momentum& b, int h) {
+    ComplexVector<4> out{};
+    out[1] = (-h * a.px() - 1i * b.px()) / M_SQRT2;
+    out[2] = (-h * a.py() - 1i * b.py()) / M_SQRT2;
+    out[3] = (-h * a.pz() - 1i * b.pz()) / M_SQRT2;
+    return out;
+  }
+
+  static double mom_coord(const Momentum& mom, size_t i) {
+    switch (i) {
+      case 0:
+        return mom.energy();
+      case 1:
+        return mom.px();
+      case 2:
+        return mom.py();
+      case 3:
+        return mom.pz();
+      default:
+        throw CG_ERROR("mom_coord") << "Invalid coordinate to be retrieved: " << i << " not in [0, 4[";
+    }
+  }
+
+  ComplexTensor<4> fieldStrength(const Momentum& mom, const ComplexVector<4>& e) {
+    ComplexTensor<4> f;
+    for (size_t m = 0; m < 4; ++m)
+      for (size_t n = 0; n < 4; ++n)
+        f[m][n] = mom_coord(mom, m) * e[n] - mom_coord(mom, n) * e[m];
+    return f;
   }
 }  // namespace cepgen
