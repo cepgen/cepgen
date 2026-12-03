@@ -109,11 +109,23 @@ namespace cepgen::sciplot {
     }
 
   private:
+    /// Convert the (small) subset of LaTeX used in CepGen labels into text understood by gnuplot's enhanced mode
+    static std::string delatexify(const std::string& tok) {
+      return utils::replaceAll(tok,
+                               {{"$", ""},         {"\\to", "→"},    {"\\rightarrow", "→"}, {"\\Delta", "Δ"},
+                                {"\\Gamma", "Γ"}, {"\\Lambda", "Λ"}, {"\\Omega", "Ω"},     {"\\Phi", "Φ"},
+                                {"\\Pi", "Π"},    {"\\Psi", "Ψ"},    {"\\Sigma", "Σ"},     {"\\Theta", "Θ"},
+                                {"\\alpha", "α"}, {"\\beta", "β"},   {"\\chi", "χ"},       {"\\delta", "δ"},
+                                {"\\epsilon", "ε"}, {"\\eta", "η"},  {"\\gamma", "γ"},     {"\\lambda", "λ"},
+                                {"\\mu", "μ"},    {"\\nu", "ν"},     {"\\omega", "ω"},     {"\\phi", "φ"},
+                                {"\\pi", "π"},    {"\\psi", "ψ"},    {"\\rho", "ρ"},       {"\\sigma", "σ"},
+                                {"\\tau", "τ"},   {"\\theta", "θ"}});
+    }
     void plotAndSave(const std::vector<::sciplot::PlotVariant>& plots,
                      const std::string& name,
                      const std::string& title) const {
       ::sciplot::Figure fig{{plots}};
-      fig.title("CepGen v" + version::tag + (!title.empty() ? " - "s + title : ""s));
+      fig.title("CepGen v" + version::tag + (!title.empty() ? " - "s + delatexify(title) : ""s));
       fig.palette(palette_name_);
       ::sciplot::Canvas canvas{{fig}};
       canvas.size(width_, height_);
@@ -138,8 +150,8 @@ namespace cepgen::sciplot {
     }
     void build(::sciplot::Plot2D& plot, const utils::Graph1D& graph, int line_style = 1) const {
       plot.fontName(font_name_).fontSize(font_size_);
-      plot.xlabel(graph.xAxis().label()).fontName(font_name_).fontSize(font_size_);
-      plot.ylabel(graph.yAxis().label()).fontName(font_name_).fontSize(font_size_);
+      plot.xlabel(delatexify(graph.xAxis().label())).fontName(font_name_).fontSize(font_size_);
+      plot.ylabel(delatexify(graph.yAxis().label())).fontName(font_name_).fontSize(font_size_);
       if (!graph.empty()) {
         std::vector<double> x_values, y_values;
         for (const auto& [x_value, y_value] : graph.points()) {
@@ -150,14 +162,14 @@ namespace cepgen::sciplot {
           plot.xrange(x_range.min(), x_range.max());
         if (const auto& y_range = graph.yAxis().range(); y_range.valid())
           plot.yrange(y_range.min(), y_range.max());
-        plot.drawCurve(x_values, y_values).label(graph.title()).dashType(line_style).lineWidth(line_width_);
+        plot.drawCurve(x_values, y_values).label(delatexify(graph.title())).dashType(line_style).lineWidth(line_width_);
       }
     }
     void build(::sciplot::Plot3D& plot, const utils::Graph2D& graph) const {
       plot.fontName(font_name_).fontSize(font_size_);
-      plot.xlabel(graph.xAxis().label()).fontName(font_name_).fontSize(font_size_);
-      plot.ylabel(graph.yAxis().label()).fontName(font_name_).fontSize(font_size_);
-      plot.zlabel(graph.zAxis().label()).fontName(font_name_).fontSize(font_size_);
+      plot.xlabel(delatexify(graph.xAxis().label())).fontName(font_name_).fontSize(font_size_);
+      plot.ylabel(delatexify(graph.yAxis().label())).fontName(font_name_).fontSize(font_size_);
+      plot.zlabel(delatexify(graph.zAxis().label())).fontName(font_name_).fontSize(font_size_);
       plot.border().clear();
       plot.border().bottomLeftFront();
       plot.border().bottomRightFront();
@@ -176,13 +188,13 @@ namespace cepgen::sciplot {
           plot.yrange(y_range.min(), y_range.max());
         if (const auto& z_range = graph.zAxis().range(); z_range.valid())
           plot.zrange(z_range.min(), z_range.max());
-        plot.drawDots(x_values, y_values, z_values).label(graph.title()).lineWidth(line_width_);
+        plot.drawDots(x_values, y_values, z_values).label(delatexify(graph.title())).lineWidth(line_width_);
       }
     }
     void build(::sciplot::Plot2D& plot, const utils::Hist1D& hist, int line_style = 1) const {
       plot.fontName(font_name_).fontSize(font_size_);
-      plot.xlabel(hist.xAxis().label()).fontName(font_name_).fontSize(font_size_);
-      plot.ylabel(hist.yAxis().label()).fontName(font_name_).fontSize(font_size_);
+      plot.xlabel(delatexify(hist.xAxis().label())).fontName(font_name_).fontSize(font_size_);
+      plot.ylabel(delatexify(hist.yAxis().label())).fontName(font_name_).fontSize(font_size_);
       if (!hist.empty()) {
         const auto bins = hist.bins(utils::Histogram::BinMode::both);
         std::vector<double> entries_per_bin, unc_per_bin;
@@ -198,7 +210,7 @@ namespace cepgen::sciplot {
         // (fix for issue highlighted and fixed in https://github.com/sciplot/sciplot/pull/118)
         plot.drawBoxesWithErrorBarsY<std::vector<double>, std::vector<double>, std::vector<double>>(
                 bins, entries_per_bin, unc_per_bin)
-            .label(hist.title())
+            .label(delatexify(hist.title()))
             .dashType(line_style)
             .fillIntensity(0.33)
             .borderShow();
@@ -207,9 +219,9 @@ namespace cepgen::sciplot {
     }
     void build(::sciplot::Plot3D& plot, const utils::Hist2D& hist) const {
       plot.fontName(font_name_).fontSize(font_size_);
-      plot.xlabel(hist.xAxis().label()).fontName(font_name_).fontSize(font_size_);
-      plot.ylabel(hist.yAxis().label()).fontName(font_name_).fontSize(font_size_);
-      plot.zlabel(hist.zAxis().label()).fontName(font_name_).fontSize(font_size_);
+      plot.xlabel(delatexify(hist.xAxis().label())).fontName(font_name_).fontSize(font_size_);
+      plot.ylabel(delatexify(hist.yAxis().label())).fontName(font_name_).fontSize(font_size_);
+      plot.zlabel(delatexify(hist.zAxis().label())).fontName(font_name_).fontSize(font_size_);
       plot.border().clear();
       plot.border().bottomLeftFront();
       plot.border().bottomRightFront();
@@ -226,7 +238,7 @@ namespace cepgen::sciplot {
             entries_per_bin.emplace_back(hist.value(ix, iy));
         }
         plot.drawDots(all_bins_x, all_bins_y, entries_per_bin)
-            .label(hist.title())
+            .label(delatexify(hist.title()))
             .lineWidth(line_width_)
             .fillIntensity(0.5)
             .borderShow();
