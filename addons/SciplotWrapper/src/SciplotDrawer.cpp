@@ -206,15 +206,18 @@ namespace cepgen::sciplot {
           plot.xrange(x_range.min(), x_range.max());
         if (const auto& y_range = hist.yAxis().range(); y_range.valid())
           plot.yrange(y_range.min(), y_range.max());
-        // explicitly set template arguments for now
-        // (fix for issue highlighted and fixed in https://github.com/sciplot/sciplot/pull/118)
-        plot.drawBoxesWithErrorBarsY<std::vector<double>, std::vector<double>, std::vector<double>>(
-                bins, entries_per_bin, unc_per_bin)
+        // colour-blind-safe (Okabe-Ito) colours; samples also differ by their marker shape
+        static const std::vector<std::string> kColours{"#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00", "#56B4E9"};
+        // gnuplot point types: open circle, square, up-triangle, diamond and down-triangle
+        // (open markers, to keep the error bars and the other samples visible behind them)
+        static const std::vector<int> kMarkers{6, 4, 8, 12, 10};
+        const auto sample_id = static_cast<size_t>(line_style - 1);
+        plot.drawErrorBarsY(bins, entries_per_bin, unc_per_bin)
             .label(delatexify(hist.title()))
-            .dashType(line_style)
-            .fillIntensity(0.33)
-            .borderShow();
-        plot.boxWidthRelative(1.);
+            .lineColor(kColours.at(sample_id % kColours.size()))
+            .lineWidth(line_width_)
+            .pointType(kMarkers.at(sample_id % kMarkers.size()));
+        plot.gnuplot("set pointsize 0.5");  // the per-plot point size only accepts integers
       }
     }
     void build(::sciplot::Plot3D& plot, const utils::Hist2D& hist) const {
