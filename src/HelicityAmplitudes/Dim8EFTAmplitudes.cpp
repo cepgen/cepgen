@@ -75,11 +75,7 @@ private:
                                 short lam4) const {
     if (lam3 == 0 || (lam4 == 0 && kin.mX22() == 0.))  // no longitudinal state for massless photon
       return 0.;
-    // initialise central particles mass if not already done
-    if (m3_ < 0.)
-      m3_ = std::sqrt(kin.mX12());
-    if (m4_ < 0.)
-      m4_ = std::sqrt(kin.mX22());
+    const auto m3 = std::sqrt(kin.mX12()), m4 = std::sqrt(kin.mX22());
     const auto sqrt_shat = std::sqrt(kin.shat), k = 0.5 * sqrt_shat, p = k * kin.beta;
     const auto n = Momentum::fromPxPyPzE(kin.sin_theta, 0., kin.cos_theta, 0.),
                theta_dir = Momentum::fromPxPyPzE(kin.cos_theta, 0., -kin.sin_theta, 0.),
@@ -87,19 +83,19 @@ private:
     // build the kinematics of the system: start with incoming photons (in CM)
     const auto k1 = Momentum::fromPxPyPzE(0., 0., k, k), k2 = Momentum::fromPxPyPzE(0., 0., -k, k);
     // proceed with the central system kinematics
-    const auto e3 = std::hypot(p, m3_), e4 = std::hypot(p, m4_);
+    const auto e3 = std::hypot(p, m3), e4 = std::hypot(p, m4);
     const auto k3 = (n * p).setEnergy(e3), k4 = (n * (-p)).setEnergy(e4);
     // a bit of magic with the tensor indices...
     const auto eps3 = circular(theta_dir, ey, lam3).conjugate();
-    const auto norm_lam4 = (-e4 / m4_) * n;
-    const auto eps4 = (lam4 == 0) ? ComplexVector<4>{p / m4_, norm_lam4.px(), norm_lam4.py(), norm_lam4.pz()}
+    const auto norm_lam4 = (-e4 / m4) * n;
+    const auto eps4 = (lam4 == 0) ? ComplexVector<4>{p / m4, norm_lam4.px(), norm_lam4.py(), norm_lam4.pz()}
                                   : circular(theta_dir, Momentum::fromPxPyPzE(0., -1., 0., 0.), lam4).conjugate();
     const auto f_gamma = std::array{fieldStrength(k1, eps_pho1), fieldStrength(k2, eps_pho2), fieldStrength(k3, eps3)};
     const auto f_gamma_dual = std::array{f_gamma.at(0).dual(), f_gamma.at(1).dual(), f_gamma.at(2).dual()};
     const auto f_z = fieldStrength(k4, eps4), f_z_dual = f_z.dual();
-    std::complex<double> ampl = 0.;  // sum over all 3-photon combinations assigned to the operators (F F)(F) slots
+    std::complex<double> ampl = 0.;  // sum over all assignments of the three photons to the operators field slots
     for (const auto& [a, b, c] : kPhotonPermutations)
-      ampl += zeta_ /* */ * f_gamma.at(a).contract(f_gamma.at(b) /**/) * f_gamma.at(c).contract(f_z /**/) +
+      ampl += zeta_ /* */ * f_gamma.at(a).contract(f_gamma /**/.at(b)) * f_gamma.at(c).contract(f_z /**/) +
               zeta_tilde_ * f_gamma.at(a).contract(f_gamma_dual.at(b)) * f_gamma.at(c).contract(f_z_dual);
     return (*form_factor_)(kin.shat) * ampl;
   }
@@ -110,8 +106,5 @@ private:
   const double zeta_;
   const double zeta_tilde_;
   const std::unique_ptr<FormFactor> form_factor_;
-
-  mutable double m3_{-1.};
-  mutable double m4_{-1.};
 };
 REGISTER_HELICITY_AMPLITUDES("dim8EFTaz", Dim8AAAZModel);
