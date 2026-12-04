@@ -33,8 +33,6 @@ using namespace std::complex_literals;
 /// \f$\mathcal{L}=\zeta F^{\mu\nu}F_{\mu\nu}F^{\rho\sigma}Z_{\rho\sigma}+\tilde\zeta F^{\mu\nu}\tilde F_{\mu\nu}F^{\rho\sigma}\tilde Z_{\rho\sigma}\f$
 /// \cite Baldenegro:2017aqt
 /// \note The first outgoing particle is the (massless) photon, the second is the Z boson.
-/// \note The returned amplitudes are multiplied by \f$\hat s\f$ to follow the convention of the other (dimension-6)
-///  anomalous coupling models, i.e. the process squares them and divides by \f$\hat s^2\f$.
 class Dim8AAAZModel final : public HelicityAmplitudes {
 public:
   explicit Dim8AAAZModel(const ParametersList& params)
@@ -69,7 +67,7 @@ public:
   }
 
 private:
-  /// Amplitude (times shat) for explicit polarisation vectors of the two incoming photons
+  /// Amplitude for explicit polarisation vectors of the two incoming photons
   std::complex<double> evaluate(const Kinematics& kin,
                                 const ComplexVector<4>& eps_pho1,
                                 const ComplexVector<4>& eps_pho2,
@@ -103,7 +101,7 @@ private:
     for (const auto& [a, b, c] : kPhotonPermutations)
       ampl += zeta_ /* */ * f_gamma.at(a).contract(f_gamma.at(b) /**/) * f_gamma.at(c).contract(f_z /**/) +
               zeta_tilde_ * f_gamma.at(a).contract(f_gamma_dual.at(b)) * f_gamma.at(c).contract(f_z_dual);
-    return kin.shat * (*form_factor_)(kin.shat) * ampl;
+    return (*form_factor_)(kin.shat) * ampl;
   }
 
   static constexpr std::array<std::array<size_t, 3>, 6> kPhotonPermutations = {
