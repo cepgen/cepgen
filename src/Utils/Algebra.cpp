@@ -20,6 +20,7 @@
 #include <gsl/gsl_linalg.h>
 
 #include <algorithm>
+#include <numeric>
 #include <string>
 
 #include "CepGen/Core/Exception.h"
@@ -385,9 +386,9 @@ namespace cepgen {
 namespace cepgen {
   template <size_t N>
   ComplexVector<N>::ComplexVector(const std::initializer_list<std::complex<double> >& list) {
-    if (list.size() < N)
+    if (list.size() != N)
       throw CG_ERROR("ComplexVector") << "Failed to initialise a size-" << N << " complex vector with " << list.size()
-                                      << " cooedinate(s).";
+                                      << " coordinate(s).";
     std::copy(list.begin(), list.end(), this->begin());
   }
 
@@ -404,9 +405,8 @@ namespace cepgen {
     static const auto levi_civita = [] {
       std::array<std::array<std::array<std::array<int, 4>, 4>, 4>, 4> eps{};
       std::array<int, N> idx;
-      for (size_t n = 0; n < N; ++n)
-        idx[n] = n;  //FIXME std::iota
-      do {           // sign of the permutation, from its number of inversions
+      std::iota(idx.begin(), idx.end(), 0);
+      do {  // sign of the permutation, from its number of inversions
         int inversions = 0;
         for (size_t i = 0; i < N; ++i)
           for (size_t j = i + 1; j < N; ++j)
@@ -438,6 +438,8 @@ namespace cepgen {
   template struct ComplexTensor<4>;
 
   ComplexVector<4> circular(const Momentum& a, const Momentum& b, int h) {
+    if (h != -1 && h != 1)
+      throw CG_ERROR("circular") << "Invalid transverse helicity: " << h << ". Should be either -1 or +1.";
     ComplexVector<4> out{};
     out[1] = (-h * a.px() - 1i * b.px()) / M_SQRT2;
     out[2] = (-h * a.py() - 1i * b.py()) / M_SQRT2;

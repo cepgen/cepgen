@@ -193,7 +193,7 @@ namespace cepgen {
 
   /// Field strength tensor of a boson with momentum k and polarisation e (global phases are dropped)
   ComplexTensor<4> fieldStrength(const Momentum& k, const ComplexVector<4>& e);
-  /// Circular transverse polarisation vector (0, (-h a - i b)/sqrt(2)) for an orthonormal pair of 3-vectors (a, b)
+  /// Circular transverse polarisation vector (0, (-h a - i b)/sqrt(2)) for an orthonormal pair of 3-vectors (a, b), with h = -1 or +1
   ComplexVector<4> circular(const Momentum& a, const Momentum& b, int h);
 }  // namespace cepgen
 
