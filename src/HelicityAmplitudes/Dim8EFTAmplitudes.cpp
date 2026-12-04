@@ -53,6 +53,8 @@ public:
   bool hasAAAZ() const override { return true; }
 
   std::complex<double> amplitude(const Kinematics& kin, const HelicityState& hel) const override {
+    if (hel[0] == 0 || hel[1] == 0)  // on-shell incoming photons are transverse
+      return 0.;
     const auto ex = Momentum::fromPxPyPzE(1., 0., 0., 0.), ey = Momentum::fromPxPyPzE(0., 1., 0., 0.);
     return evaluate(kin, circular(ex, ey, hel[0]), circular(ex, -ey, hel[1]), hel[2], hel[3]);
   }
