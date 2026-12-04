@@ -63,9 +63,12 @@ public:
                                                     short lam4,
                                                     const std::complex<double>& e1,
                                                     const std::complex<double>& e2) const override {
-    // photons linearly polarised along the unit transverse directions (Re/Im parts of e1, e2)
-    return evaluate(
-        kin, ComplexVector<4>{0., e1.real(), e1.imag(), 0.}, ComplexVector<4>{0., e2.real(), e2.imag(), 0.}, lam3, lam4);
+    // photons linearly polarised along the transverse directions given by the unit numbers e1, e2
+    return evaluate(kin,
+                    ComplexVector<4>{0., e1.real(), -e1.imag(), 0.},
+                    ComplexVector<4>{0., e2.real(), -e2.imag(), 0.},
+                    lam3,
+                    lam4);
   }
 
 private:
