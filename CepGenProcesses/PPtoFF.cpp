@@ -18,6 +18,8 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <algorithm>
+
 #include "CepGen/Core/Exception.h"
 #include "CepGen/HelicityAmplitudes/HelicityAmplitudes.h"
 #include "CepGen/Modules/ProcessFactory.h"
@@ -29,7 +31,7 @@
 using namespace cepgen;
 using namespace std::string_literals;
 
-/// Compute the 2-to-4 matrix element for a CE \f$\gamma\gamma\rightarrow f\bar f\f$ process
+/// Compute the 2-to-4 matrix element for a CE \f$\gamma\gamma/\gamma{\bb P}/{\bb P}{\bb P}\rightarrow f\bar f\f$ process
 class PPtoFF final : public cepgen::proc::PPtoPair {
 public:
   explicit PPtoFF(const ParametersList& params)
@@ -42,7 +44,7 @@ public:
 
   static ParametersDescription description() {
     auto desc = PPtoPair::description();
-    desc.setDescription("γγ → f⁺f¯");
+    desc.setDescription("γγ/γℙ/ℙℙ/gg → f⁺f¯");
     desc.addAs<int, pdgid_t>("pair", PDG::muon).setDescription("type of central particles emitted");
     desc.add("model", amplitudes::HelicityAmplitudesFactory::get().describeParameters("fermionQED"))
         .setDescription("Helicity amplitudes model (only used for the method 2)");
@@ -105,13 +107,20 @@ private:
     const auto phi_p = vec_kt + zp * vec_qt, phi_m = vec_kt - zm * vec_qt;
     const auto zpm = zp * zm, eps2 = mx12_ + zpm * q2;
 
-    const auto kp = 1. / (phi_p.pt2() + eps2), km = 1. / (phi_m.pt2() + eps2);
+    // quark propagator denominators; |k^2-m^2| = (phi^2+eps^2)/z is the virtuality of the internal quark line
+    // of each diagram
+    const auto den_p = phi_p.pt2() + eps2, den_m = phi_m.pt2() + eps2;
+    const auto kp = 1. / den_p, km = 1. / den_m;
+    // pomeron-quark vertex form factors, as one overall factor to preserve the cancellation between both diagrams
+    // (current conservation, on which the kT-factorised matrix element relies), evaluated at the virtuality of the
+    // dominant (least off-shell) quark line
+    const auto form_factor = pomeronFF(std::min(den_p / zp, den_m / zm));
     const auto phi = Momentum(kp * phi_p - km * phi_m).setEnergy(kp - km);
     const auto dot = phi.threeProduct(vec_pho), cross = phi.crossProduct(vec_pho, Momentum::Z);
 
     const auto phi_0 = phi.energy(), phi2_0 = phi_0 * phi_0, phi_t = phi.p(), phi2_t = phi_t * phi_t;
 
-    return 2. * zpm / vec_qt.pt2() *
+    return form_factor * form_factor * 2. * zpm / vec_qt.pt2() *
            ((osp_.term_ll * 4. * zpm * zpm * q2 * phi2_0) +
             (osp_.term_tt1 * ((zp * zp + zm * zm) * phi2_t + mx12_ * phi2_0)) +
             // azimuthal correlation term: spin-summed splitting for a linearly polarised photon gives

@@ -21,9 +21,14 @@
 #ifndef CepGenProcesses_PPtoPair_h
 #define CepGenProcesses_PPtoPair_h
 
+#include <vector>
+
 #include "CepGen/HelicityAmplitudes/PolarisationState.h"
 #include "CepGen/Process/FactorisedProcess.h"
 
+namespace cepgen {
+  class PartonFlux;
+}  // namespace cepgen
 namespace cepgen::amplitudes {
   class HelicityAmplitudes;
 }  // namespace cepgen::amplitudes
@@ -88,6 +93,11 @@ namespace cepgen::proc {
     double mx22_{0.};                                                   ///< squared mass of the second central particle
     double qx2_{0.};
     double colour_factor_{1.};
+    std::vector<const PartonFlux*> pomeron_fluxes_;  ///< incoming pomeron fluxes (providing the vertex form factors)
+
+    /// Product of quark-vertex form factors for all incoming pomerons
+    /// \param[in] virtuality2 Squared virtuality of the internal quark line [GeV^2]
+    double pomeronFF(double virtuality2) const;
     std::function<double(double)> g_part1_{nullptr};
     std::function<double(double)> g_part2_{nullptr};
   };

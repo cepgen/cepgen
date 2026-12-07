@@ -21,6 +21,7 @@
 #include "CepGen/Core/Exception.h"
 #include "CepGen/Event/Event.h"
 #include "CepGen/HelicityAmplitudes/HelicityAmplitudes.h"
+#include "CepGen/PartonFluxes/PartonFlux.h"
 #include "CepGen/Physics/PDG.h"
 #include "CepGen/Physics/Utils.h"
 #include "CepGen/Process/FactorisedProcess.h"
@@ -66,8 +67,8 @@ void PPtoPair::prepareFactorisedPhaseSpace() {
     throw CG_FATAL("PPtoPair:prepare") << "Central particles of different masses are only supported by the helicity "
                                           "amplitudes method (method 2).";
   qx2_ = std::pow(cs_prop.integerCharge() * (1. / 3), 2);
-  const auto generate_coupling = [this, &cs_prop](const pdgid_t& parton_id) -> std::function<double(double)> {
-    switch (parton_id) {
+  const auto generate_coupling = [this, &cs_prop](PartonSampler::Side side) -> std::function<double(double)> {
+    switch (const auto parton_id = partonSampler(side).flux().partonPdgId()) {
       case PDG::gluon: {
         if (cs_prop.colours == 0)
           throw CG_FATAL("PPtoFF:prepare") << "Invalid fermion type for gluon coupling. Should be a quark.";
@@ -75,18 +76,41 @@ void PPtoPair::prepareFactorisedPhaseSpace() {
       }
       case PDG::photon:
         return [this](double q) { return kFourPi * qx2_ * alphaEM(q); };
+      case PDG::pomeron: {
+        if (cs_prop.colours == 0)
+          throw CG_FATAL("PPtoPair:prepare") << "Invalid fermion type for pomeron coupling. Should be a quark.";
+        if (method_ != Mode::offShell)
+          throw CG_FATAL("PPtoPair:prepare")
+              << "Pomeron-initiated modes are only defined for the off-shell matrix element.";
+        return [this, side](double /*no scale dependence*/) { return partonSampler(side).flux().beta2(0.); };
+      }
       default:
         throw CG_FATAL("PPtoFF:prepare") << "Unsupported parton id: '" << parton_id << "'.";
     }
   };
-  const auto parton1_id = event().oneWithRole(Particle::Role::Parton1).pdgId(),
-             parton2_id = event().oneWithRole(Particle::Role::Parton2).pdgId();
-  g_part1_ = generate_coupling(parton1_id);
-  g_part2_ = generate_coupling(parton2_id);
-  // sum over final-state colours for colour-neutral (photon-photon) initial states
+  g_part1_ = generate_coupling(PartonSampler::Side::positive);
+  g_part2_ = generate_coupling(PartonSampler::Side::negative);
+  // pomeron-quark vertex form factors: one factor per pomeron leg for each off-shell internal quark line
+  pomeron_fluxes_.clear();
+  for (const auto& side : {PartonSampler::Side::positive, PartonSampler::Side::negative})
+    if (const auto& flux = partonSampler(side).flux(); flux.partonPdgId() == PDG::pomeron)
+      pomeron_fluxes_.emplace_back(&flux);
+  // sum over final-state colours for colour-neutral (photon/pomeron) initial states
   // (colour factor already accounted for in coupling for gluon-induced processes)
-  colour_factor_ =
-      (parton1_id == PDG::photon && parton2_id == PDG::photon && cs_prop.colours > 0) ? cs_prop.colours : 1.;
+  const auto colour_singlet = [](pdgid_t id) { return id == PDG::photon || id == PDG::pomeron; };
+  colour_factor_ = (colour_singlet(event().oneWithRole(Particle::Role::Parton1).pdgId()) &&
+                    colour_singlet(event().oneWithRole(Particle::Role::Parton2).pdgId()) && cs_prop.colours > 0)
+                       ? cs_prop.colours
+                       : 1.;
+}
+
+double PPtoPair::pomeronFF(double virtuality2) const {
+  auto ff = 1.;
+  for (const auto* flux : pomeron_fluxes_) {
+    const auto beta2_0 = flux->beta2(0.);
+    ff *= beta2_0 > 0. ? std::sqrt(flux->beta2(virtuality2) / beta2_0) : 0.;
+  }
+  return ff;
 }
 
 double PPtoPair::offShellME() const {
