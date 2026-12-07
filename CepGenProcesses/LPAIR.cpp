@@ -1,6 +1,6 @@
 /*
  *  CepGen: a central exclusive processes event generator
- *  Copyright (C) 2013-2025  Laurent Forthomme
+ *  Copyright (C) 2013-2026  Laurent Forthomme
  *
  *  This program is free software: you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -23,6 +23,7 @@
 #include "CepGen/Modules/ProcessFactory.h"
 #include "CepGen/Modules/RandomGeneratorFactory.h"
 #include "CepGen/Modules/StructureFunctionsFactory.h"
+#include "CepGen/Physics/HeavyIon.h"
 #include "CepGen/Physics/PDG.h"
 #include "CepGen/Physics/Utils.h"
 #include "CepGen/Process/Process.h"
@@ -33,7 +34,19 @@
 
 using namespace cepgen;
 
-/// Matrix element for the \f$\gamma\gamma\to\ell^{+}\ell^{-}\f$ process as defined in \cite Vermaseren:1982cz
+namespace {
+  /// Squared electric charge (in units of e^2) of the elastically-emitting beam: Z^2 for heavy ions, 1 otherwise
+  double beamChargeSquared(spdgid_t pdg_id) {
+    if (!HeavyIon::isHI(pdg_id))
+      return 1.;
+    const auto z = static_cast<int>(HeavyIon::fromPdgId(static_cast<pdgid_t>(std::abs(pdg_id))).Z);
+    return static_cast<double>(z * z);
+  }
+}  // namespace
+
+/// Matrix element for the \f$\gamma\gamma\to f\bar f\f$ process as defined in \cite Vermaseren:1982cz
+/// \note Lepton (original) and quark pairs are are supported through a factor \f$N_c Q_f^4\f$ on
+///   squared amplitude (colour-singlet initial state -> trivial colour sum, no \f$\alpha_S\f$ at LO).
 class LPAIR final : public proc::Process {
 public:
   explicit LPAIR(const ParametersList& params)
@@ -45,6 +58,13 @@ public:
       : Process(oth), pair_(oth.pair_), symmetrise_(oth.symmetrise_), randomise_charge_(oth.randomise_charge_) {}
 
   proc::ProcessPtr clone() const override { return std::make_unique<LPAIR>(*this); }
+  bool singleThreaded() const override {
+    const auto& beams = kinematics().incomingBeams();
+    // structure functions are only evaluated if at least one beam is dissociating
+    return Process::singleThreaded() || (formfac1_ && formfac1_->singleThreaded()) ||
+           (formfac2_ && formfac2_->singleThreaded()) || (random_generator_ && random_generator_->singleThreaded()) ||
+           ((!beams.positive().elastic() || !beams.negative().elastic()) && strfun_ && strfun_->singleThreaded());
+  }
 
   void addEventContent() override {
     const auto signed_pair = static_cast<spdgid_t>(pair_.pdgid);
@@ -60,9 +80,17 @@ public:
   double computeWeight() override;
 
   void prepareKinematics() override {
+    if (!pair_.fermion() || pair_.charges.empty() || pair_.integerCharge() == 0)
+      throw CG_FATAL("LPAIR:prepareKinematics") << "Invalid charged fermion pair selected: " << pair_ << ".";
     ml_ = pair_.mass;
     ml2_ = ml_ * ml_;
-    charge_factor_ = std::pow(pair_.integerCharge() / 3., 2);
+    // squared amplitude scales as Q_f^4, with a sum over final state colours (for quarks)
+    charge_factor_ = std::pow(pair_.integerCharge() / 3., 4) * (pair_.colours > 0 ? pair_.colours : 1.);
+    if (pair_.colours > 1 && pair_.mass < 1. && !kinematics().cuts().central.pt_single.valid())
+      CG_WARNING("LPAIR:prepareKinematics")
+          << "Light-quark pair (" << pair_.name << ", m=" << pair_.mass << " GeV) requested without any single-quark "
+          << "pt cut. The cross section is logarithmically sensitive to the quark mass (collinear region) and "
+          << "perturbative QCD is not applicable at low pt: results depend on the mass value used.";
     beams_mode_ = kinematics().incomingBeams().mode();
     pA() = kinematics().incomingBeams().positive().momentum();
     pB() = kinematics().incomingBeams().negative().momentum();
@@ -89,7 +117,7 @@ public:
           << "gamma=" << gamma_cm_ << ", beta*gamma=" << beta_gamma_cm_;
     }
 
-    random_generator_ = RandomGeneratorFactory::get().build(steer<ParametersList>("randomGenerator"));
+    random_generator_ = buildRandomGenerator();
     formfac1_ = FormFactorsFactory::get().build(kinematics().incomingBeams().positive().formFactors());
     formfac2_ = FormFactorsFactory::get().build(kinematics().incomingBeams().negative().formFactors());
     strfun_ = StructureFunctionsFactory::get().build(kinematics().incomingBeams().structureFunctions());
@@ -179,8 +207,8 @@ public:
 
   static ParametersDescription description() {
     auto desc = proc::Process::description();
-    desc.setDescription("γγ → l⁺l¯ (LPAIR)");
-    desc.addAs<int, pdgid_t>("pair", PDG::muon).setDescription("Lepton pair considered");
+    desc.setDescription("γγ → f⁺f⁻ (LPAIR; leptons/quarks)");
+    desc.addAs<int, pdgid_t>("pair", PDG::muon).setDescription("Fermion pair considered (lepton or quark PDG id)");
     desc.add<bool>("symmetrise", false).setDescription("Symmetrise along z the central system?");
     desc.add<bool>("randomiseCharge", true).setDescription("randomise the charges of the two central fermions?");
     desc.add("randomGenerator", RandomGeneratorFactory::get().describeParameters("stl"))
@@ -218,7 +246,8 @@ private:
         [this](formfac::Parameterisation& formfac, bool elastic, double q2, double mi2, double mx2) -> Vector {
       if (elastic) {  // trivial case for elastic photon emission
         const auto ff = formfac(q2);
-        return Vector{ff.FM, ff.FE};
+        const auto z2 = beamChargeSquared(formfac.pdgId());  // coherent emission from the Z protons of a heavy ion
+        return Vector{z2 * ff.FM, z2 * ff.FE};
       }
       if (!strfun_)
         throw CG_FATAL("LPAIR:peripp")

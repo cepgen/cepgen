@@ -20,6 +20,7 @@
 #define CepGen_Utils_ProgressBar_h
 
 #include <memory>
+#include <mutex>
 #include <string>
 
 namespace cepgen::utils {
@@ -29,15 +30,17 @@ namespace cepgen::utils {
   public:
     /// Progress bar constructor
     /// \param[in] total Total number of steps before completion
-    /// \param[in] period Periodicity of ticks refreshing
-    explicit ProgressBar(size_t total, size_t period = 10, size_t extra_bar_length = 40);
+    /// \param[in] period Minimal progress step (in percent) between two refreshes of the bar
+    /// \param[in] extra_bar_length Size of the additional (timing) information
+    explicit ProgressBar(size_t total, size_t period = 1, size_t extra_bar_length = 40);
     ~ProgressBar();
 
     void reset();  ///< Reset the progress bar to its initial state
     inline void setTimer(bool timer_enabled = true) { timer_enabled_ = timer_enabled; }  ///< Enable the timer?
     /// Broadcast the current progress to the bar
-    /// \param[in] iter Current iteration
-    void update(size_t iter) const;
+    /// \param[in] iter Current iteration (1-based, i.e. the number of steps already completed)
+    /// \note This method may be called from several threads, with possibly out-of-order iteration numbers.
+    void update(size_t iter);
 
   private:
     const std::unique_ptr<Timer> timer_;  ///< Time tracker
@@ -49,7 +52,16 @@ namespace cepgen::utils {
     const bool enabled_;                  ///< Is the progress bar enabled?
 
     bool timer_enabled_{false};  ///< Do we also track the time?
-    mutable bool ended_{false};  ///< Has the counting stopped?
+
+    std::mutex mutex_;           ///< Protects the drawing state below
+    bool ended_{false};          ///< Has the counting stopped?
+    size_t last_iter_{0};        ///< Highest iteration number reported so far
+    size_t last_step_{0};        ///< Last progress step (in units of period) drawn
+    bool drawn_{false};          ///< Has the bar been drawn at least once since the last reset?
+    double last_draw_{0.};       ///< Time (since reset) of the last refresh, in seconds
+    double last_rate_time_{0.};  ///< Time (since reset) of the last throughput sample, in seconds
+    size_t last_rate_iter_{0};   ///< Iteration number at the last throughput sample
+    double rate_{0.};            ///< Smoothed throughput, in iterations per second
   };
 }  // namespace cepgen::utils
 

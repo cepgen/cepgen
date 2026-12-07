@@ -45,6 +45,9 @@ namespace cepgen {
 
     enum coord_t { X = 0, Y = 1, Z = 2, E = 3 };                                    ///< Coordinates names
     bool operator==(const Momentum&) const;                                         ///< Equality operator
+    /// Component-wise comparison of two 4-momenta, with a tolerance
+    /// \param[in] tolerance Maximal deviation of each component, relative to \f$1+|c|\f$ of the other momentum (in GeV)
+    bool isClose(const Momentum&, double tolerance = 1.e-9) const;
     inline bool operator!=(const Momentum& oth) const { return !operator==(oth); }  ///< Inequality operator
 
     //--- static definitions
@@ -114,6 +117,8 @@ namespace cepgen {
     double pt() const;                                          ///< Transverse momentum (in GeV)
     double pt2() const;                                         ///< Squared transverse momentum (in GeV\f$^2\f$)
 
+    /// Four components of the momentum, as \f$(p_x, p_y, p_z, E)\f$ (in GeV)
+    inline std::array<double, 4> components() const { return {px(), py(), pz(), energy()}; }
     std::array<double, 5> pVector() const;                             ///< 5-vector of double precision floats (in GeV)
     inline double p() const { return p_; }                             ///< 3-momentum norm (in GeV)
     inline double p2() const { return p_ * p_; }                       ///< Squared 3-momentum norm (in GeV\f$^2\f$)
@@ -140,6 +145,10 @@ namespace cepgen {
 
     Momentum& betaGammaBoost(double gamma, double beta_gamma);  ///< Forward \f$\beta-\gamma\f$ boost
     Momentum& lorentzBoost(const Momentum& p);                  ///< Forward Lorentz boost
+    /// Copy of this momentum, boosted from the rest frame of a system into the frame it is expressed in
+    Momentum boosted(const Momentum& system) const;
+    /// Copy of this momentum, boosted from a given frame into the rest frame of a system expressed in that frame
+    Momentum boostedToRest(const Momentum& system) const;
 
     double deltaEta(const Momentum&) const;  ///< Pseudo-rapidity distance between two momenta
     double deltaPhi(const Momentum&) const;  ///< Azimuthal angle opening between two momenta

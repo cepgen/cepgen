@@ -1,6 +1,6 @@
 /*
  *  CepGen: a central exclusive processes event generator
- *  Copyright (C) 2024  Laurent Forthomme
+ *  Copyright (C) 2024-2026  Laurent Forthomme
  *
  *  This program is free software: you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -37,6 +37,7 @@ namespace cepgen::validation {
           top_label_(steer<std::string>("topLabel")),
           path_tmpl_(steer<std::string>("pathTemplate")),
           num_events_(steer<int>("numEvents")),
+          num_threads_(steer<int>("numThreads")),
           bar_(num_events_) {
       bar_.setTimer();  // enable the time counter in progress bar
     }
@@ -69,15 +70,33 @@ namespace cepgen::validation {
       }
       addSample(sample_name);
       weight_ = static_cast<double>(gen_.computeXsection()) / num_events_;
-      gen_.generate(num_events_, [this](const Event& event, size_t event_id) {
-        process(event);
-        bar_.update(++event_id);
-      });
+      gen_.generate(
+          num_events_,
+          [this](const Event& event, size_t event_id) {
+            process(event);
+            bar_.update(++event_id);
+          },
+          num_threads_);
     }
     /// Fill a named histogram with a scalar value
     inline Comparator& fill(const std::string& plot_name, double value) {
       m_hist1ds_.at(plot_name).at(this_sample_).fill(value, weight_);
       return *this;
+    }
+    /// Human-readable label for a CepGen kinematics mode (cepgen::mode::Kinematics numbering)
+    static std::string modeFromId(int mode) {
+      switch (static_cast<cepgen::mode::Kinematics>(mode)) {
+        case cepgen::mode::Kinematics::ElasticElastic:
+          return "Elastic";
+        case cepgen::mode::Kinematics::InelasticElastic:  // beam 1 dissociates
+          return "SD^{+}";
+        case cepgen::mode::Kinematics::ElasticInelastic:  // beam 2 dissociates
+          return "SD^{-}";
+        case cepgen::mode::Kinematics::InelasticInelastic:
+          return "DD";
+        default:
+          return "invalid";
+      }
     }
 
   protected:
@@ -109,13 +128,15 @@ namespace cepgen::validation {
         return;
       auto plt = cepgen::DrawerFactory::get().build(plotter.set<std::string>("format", "png,pdf"));
       for (auto& plot : m_hist1ds_) {
+        for (auto& gr : plot.second)
+          gr.second.scale(1., true);  // differential cross section (labels are in pb/unit)
         cepgen::utils::DrawableColl coll;
         for (auto& gr : plot.second) {
           std::string chi2_info;
           if (gr.first != ref_sample_) {  // do not compute chi^2 test for reference sample
             size_t ndf;
             const auto chi2 = gr.second.chi2test(plot.second.at(ref_sample_), ndf);
-            chi2_info = cepgen::utils::format(", $\\chi^{2}$/ndf = %.2g/%zu", chi2, ndf);
+            chi2_info = cepgen::utils::format(", $\\chi^{2}$/ndf = %g/%zu", chi2, ndf);
           }
           gr.second.setTitle(std::string(gr.first + chi2_info));
           coll.emplace_back(&gr.second);
@@ -132,6 +153,7 @@ namespace cepgen::validation {
     Generator& gen_;
     const std::string top_label_, path_tmpl_;
     const int num_events_;
+    const int num_threads_;
     utils::ProgressBar bar_;
 
     bool initialised_{false};

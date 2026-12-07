@@ -3,10 +3,6 @@ find_package(ROOT COMPONENTS Hist MathCore OPTIONAL_COMPONENTS Foam)
 if(NOT ROOT_FOUND)
   return()
 endif()
-if(${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
-  message(WARNING "ROOT bindings compilation is not yet supported...")
-  return()
-endif()
 
 file(GLOB root_sources src/ROOT*.cpp
                        src/AnalyticalIntegrator.cpp

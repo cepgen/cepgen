@@ -51,5 +51,25 @@ int main(int argc, char* argv[]) {
   CG_TEST_EQUAL(cepgen::PDG::get().charge(-11), 1, "positron charge");
   CG_TEST_EQUAL(cepgen::PDG::get().charges(22), std::vector<double>{}, "photon charge");
 
+  {  // spins deduced from the PDG numbering scheme
+    const auto& pdg = cepgen::PDG::get();
+    CG_TEST_EQUAL(pdg(11).spin, 0.5, "electron spin");
+    CG_TEST_EQUAL(pdg(6).spin, 0.5, "top spin");
+    CG_TEST_EQUAL(pdg(22).spin, 1., "photon spin");
+    CG_TEST_EQUAL(pdg(23).spin, 1., "Z spin");
+    CG_TEST_EQUAL(pdg(24).spin, 1., "W spin");
+    CG_TEST_EQUAL(pdg(21).spin, 1., "gluon spin");
+    CG_TEST_EQUAL(pdg(25).spin, 0., "Higgs spin");
+    CG_TEST_EQUAL(pdg(211).spin, 0., "charged pion spin");
+    CG_TEST_EQUAL(pdg(310).spin, 0., "K0S spin");
+    CG_TEST_EQUAL(pdg(213).spin, 1., "charged rho spin");
+    CG_TEST_EQUAL(pdg(2212).spin, 0.5, "proton spin");
+    CG_TEST_EQUAL(pdg(2224).spin, 1.5, "Delta++ spin");
+    CG_TEST_EQUAL(pdg(225).spin, 2., "f2(1270) spin");
+    CG_TEST(!pdg(cepgen::PDG::pomeron).hasSpin(), "pomeron spin is undefined");
+    CG_TEST(pdg(11).fermion() && pdg(2212).fermion() && pdg(6).fermion(), "fermions: electron, proton, top");
+    CG_TEST(!pdg(22).fermion() && !pdg(25).fermion() && !pdg(211).fermion() && !pdg(21).fermion(),
+            "bosons: photon, Higgs, pion, gluon");
+  }
   CG_TEST_SUMMARY;
 }

@@ -1,6 +1,6 @@
 /*
  *  CepGen: a central exclusive processes event generator
- *  Copyright (C) 2013-2025  Laurent Forthomme
+ *  Copyright (C) 2013-2026  Laurent Forthomme
  *
  *  This program is free software: you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -34,6 +34,13 @@
 using namespace cepgen;
 using namespace std::string_literals;
 
+namespace {
+  /// Number of nucleons in a beam particle (1 for anything but a heavy ion)
+  double numNucleons(int pdg_id) {
+    return HeavyIon::isHI(pdg_id) ? static_cast<double>(HeavyIon::fromPdgId(std::abs(pdg_id)).A) : 1.;
+  }
+}  // namespace
+
 IncomingBeams::IncomingBeams(const ParametersList& params) : SteeredObject(params) {
   add("structureFunctions", strfun_);
 }
@@ -62,10 +69,13 @@ void IncomingBeams::setParameters(const ParametersList& params) {
   //----- combined two-beam system
 
   //--- beams PDG ids
-  if (const auto& plist_pdg_ids = steer<std::vector<ParametersList> >("pdgIds"); plist_pdg_ids.size() >= 2) {
+  if (std::vector<ParametersList> plist_pdg_ids;
+      params_.cast("pdgIds", plist_pdg_ids) &&
+      plist_pdg_ids.size() >= 2) {  // PDG ids may either be steered as a list of particle properties...
     pos_pdg = plist_pdg_ids.at(0).get<int>("pdgid"s);
     neg_pdg = plist_pdg_ids.at(1).get<int>("pdgid"s);
-  } else if (const auto& pdg_ids = steer<std::vector<int> >("pdgIds"); pdg_ids.size() >= 2) {
+  } else if (std::vector<int> pdg_ids;
+             params_.cast("pdgIds", pdg_ids) && pdg_ids.size() >= 2) {  // ... or as a list of integer PDG ids
     pos_pdg = pdg_ids.at(0);
     neg_pdg = pdg_ids.at(1);
   }
@@ -74,8 +84,8 @@ void IncomingBeams::setParameters(const ParametersList& params) {
   double p1z = 0., p2z = 0;
   if (const auto& beams_pz = steer<std::vector<double> >("pz"); beams_pz.size() >= 2) {
     // fill from beam momenta
-    p1z = beams_pz.at(0);
-    p2z = beams_pz.at(1);
+    p1z = beams_pz.at(0) * numNucleons(pos_pdg);  // heavy ions: momentum per nucleon -> momentum per ion
+    p2z = beams_pz.at(1) * numNucleons(neg_pdg);
   } else if (const auto& beams_ene = steer<std::vector<double> >("energies"); beams_ene.size() >= 2) {
     // fill from beam energies
     p1z = utils::fastSqrtSqDiff(beams_ene.at(0), PDG::get().mass(pos_pdg));
@@ -84,6 +94,8 @@ void IncomingBeams::setParameters(const ParametersList& params) {
     // when everything failed, retrieve "beamNpz" attributes
     params_.fill<double>("beam1pz", p1z);
     params_.fill<double>("beam2pz", p2z);
+    p1z *= numNucleons(pos_pdg);  // heavy ions: momentum per nucleon -> momentum per ion
+    p2z *= numNucleons(neg_pdg);
     if (std::abs(pos_pdg) == std::abs(neg_pdg)) {  // special case: symmetric beams -> fill from centre-of-mass energy
       if (const auto sqrt_s = params_.has<double>("sqrtS") && steer<double>("sqrtS") > 0. ? steer<double>("sqrtS")
                               : params_.has<double>("cmEnergy") && steer<double>("cmEnergy") > 0.
@@ -107,11 +119,21 @@ void IncomingBeams::setParameters(const ParametersList& params) {
 
   //--- form factors
   ParametersList pos_form_factors, neg_form_factors;
-  if (const auto& vec_form_factors = steer<std::vector<ParametersList> >("formFactors"); vec_form_factors.size() >= 2) {
+  if (std::vector<ParametersList> vec_form_factors;
+      params_.cast("formFactors", vec_form_factors) && vec_form_factors.size() >= 2) {
     pos_form_factors = vec_form_factors.at(0);
     neg_form_factors = vec_form_factors.at(1);
-  } else if (const auto& form_factors = steer<ParametersList>("formFactors"); !form_factors.empty())
+  } else if (ParametersList form_factors; params_.cast("formFactors", form_factors) && !form_factors.empty())
     pos_form_factors = neg_form_factors = form_factors;
+  // point-like lepton beams cannot be described by the (default) nucleon dipole form factors: use point-like fermions
+  const auto set_lepton_form_factors = [](ParametersList& form_factors, int pdg_id) {
+    if (const auto abs_pdg = std::abs(pdg_id);
+        (abs_pdg == PDG::electron || abs_pdg == PDG::muon || abs_pdg == PDG::tau) &&
+        (form_factors.name().empty() || form_factors.name() == "StandardDipole"))
+      form_factors = ParametersList().setName("PointLikeFermion");
+  };
+  set_lepton_form_factors(pos_form_factors, pos_pdg);
+  set_lepton_form_factors(neg_form_factors, neg_pdg);
   pos_form_factors.set<int>("pdgId", std::abs(pos_pdg));
   neg_form_factors.set<int>("pdgId", std::abs(neg_pdg));
   plist_pos.set("formFactors", pos_form_factors);
@@ -133,21 +155,23 @@ void IncomingBeams::setParameters(const ParametersList& params) {
     pos_flux = neg_flux = PartonFluxFactory::get().describeParameters(fluxes).parameters();
   };
 
-  if (const auto& vec_parton_fluxes = steer<std::vector<ParametersList> >("partonFluxes");
-      vec_parton_fluxes.size() >= 2) {
+  if (std::vector<ParametersList> vec_parton_fluxes;
+      params_.cast("partonFluxes", vec_parton_fluxes) && vec_parton_fluxes.size() >= 2) {
     pos_flux = vec_parton_fluxes.at(0);
     neg_flux = vec_parton_fluxes.at(1);
-  } else if (const auto& parton_fluxes = steer<ParametersList>("partonFluxes"); !parton_fluxes.empty())
+  } else if (ParametersList parton_fluxes; params_.cast("partonFluxes", parton_fluxes) && !parton_fluxes.empty())
     pos_flux = neg_flux = parton_fluxes;
-  else if (const auto& vec_parton_fluxes_names = steer<std::vector<std::string> >("partonFluxes");
-           !vec_parton_fluxes_names.empty())
+  else if (std::vector<std::string> vec_parton_fluxes_names;
+           params_.cast("partonFluxes", vec_parton_fluxes_names) && !vec_parton_fluxes_names.empty())
     set_part_fluxes_from_name_vector(vec_parton_fluxes_names);
-  else if (const auto& parton_fluxes_name = steer<std::string>("partonFluxes"); !parton_fluxes_name.empty())
+  else if (std::string parton_fluxes_name;
+           params_.cast("partonFluxes", parton_fluxes_name) && !parton_fluxes_name.empty())
     set_part_fluxes_from_name(parton_fluxes_name);
-  else if (const auto& kt_fluxes_names = steer<std::vector<std::string> >("ktFluxes"); !kt_fluxes_names.empty()) {
+  else if (std::vector<std::string> kt_fluxes_names;
+           params_.cast("ktFluxes", kt_fluxes_names) && !kt_fluxes_names.empty()) {
     set_part_fluxes_from_name_vector(kt_fluxes_names);
     CG_WARNING("IncomingBeams") << "Key 'ktFluxes' is deprecated. Please use 'partonFluxes' instead.";
-  } else if (const auto& kt_fluxes_name = steer<std::string>("ktFluxes"); !kt_fluxes_name.empty()) {
+  } else if (std::string kt_fluxes_name; params_.cast("ktFluxes", kt_fluxes_name) && !kt_fluxes_name.empty()) {
     set_part_fluxes_from_name(kt_fluxes_name);
     CG_WARNING("IncomingBeams") << "Key 'ktFluxes' is deprecated. Please use 'partonFluxes' instead.";
   }
@@ -245,9 +269,9 @@ void IncomingBeams::setStructureFunctions(int sf_model, int sr_model) const {
 const ParametersList& IncomingBeams::parameters() const {
   params_ = ParametersList(SteeredObject::parameters())
                 .set<int>("beam1id", pos_beam_.integerPdgId())
-                .set("beam1pz", +pos_beam_.momentum().pz())
+                .set("beam1pz", +pos_beam_.momentum().pz() / numNucleons(pos_beam_.integerPdgId()))
                 .set<int>("beam2id", neg_beam_.integerPdgId())
-                .set("beam2pz", -neg_beam_.momentum().pz())
+                .set("beam2pz", -neg_beam_.momentum().pz() / numNucleons(neg_beam_.integerPdgId()))
                 .setAs<int, mode::Kinematics>("mode", mode());
   if (HeavyIon::isHI(pos_beam_.integerPdgId())) {
     const auto hi1 = HeavyIon::fromPdgId(std::abs(pos_beam_.integerPdgId()));
@@ -270,7 +294,7 @@ ParametersDescription IncomingBeams::description() {
   desc.addAs<int, Element>("beam2Z", Element::invalid).setDescription("Atomic number of the negative-z ion beam");
   desc.add("pdgIds", std::vector<ParametersList>{}).setDescription("PDG description of incoming beam particles");
   desc.add("pdgIds", std::vector<int>{}).setDescription("PDG ids of incoming beam particles");
-  desc.add("pz", std::vector<double>{}).setDescription("Beam momenta (in GeV/c)");
+  desc.add("pz", std::vector<double>{}).setDescription("Beam momenta (in GeV/c; per nucleon for heavy ions)");
   desc.add("energies", std::vector<double>{}).setDescription("Beam energies (in GeV/c)");
   desc.add("sqrtS", 0.).setDescription("Two-beam centre of mass energy (in GeV)");
   desc.addAs<int, mode::Kinematics>("mode", mode::Kinematics::invalid)

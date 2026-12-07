@@ -55,7 +55,8 @@ void EventInterface::registerParticle(const Pythia8::Particle& particle) {
   properties.width = particle.mWidth();
   if (const auto charge = particle.chargeType(); charge != 0)  // in units of e/3
     properties.charges = {charge, -charge};
-  properties.fermion = particle.spinType() % 2 == 0;  // spinType = 2s+1
+  if (const auto spin_type = particle.spinType(); spin_type > 0)  // spinType = 2s+1 (0: undefined)
+    properties.spin = 0.5 * (spin_type - 1);
   PDG::get().define(properties);
 }
 
@@ -169,7 +170,7 @@ void EventInterface::update(Particle::Role role, const hadr::Fragments& fragment
     auto& particle = cepgen_event_.addParticle(role).get();
     particle.setIntegerPdgId(fragment.pdg_id)
         .setStatus(fragment.stable ? Particle::Status::FinalState : Particle::Status::Resonance)
-        .setMomentum(Momentum(fragment.momentum).lorentzBoost(system_momentum), /*off_shell=*/true);
+        .setMomentum(fragment.momentum.boosted(system_momentum), /*off_shell=*/true);
     const auto particle_id = particle.id();
     const auto mother = identifiers.find(fragment.mother);
     cepgen_event_[particle_id].addMother(cepgen_event_[mother != identifiers.end() ? mother->second : system_id]);

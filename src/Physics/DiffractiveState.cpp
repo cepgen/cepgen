@@ -73,10 +73,7 @@ void DiffractiveState::initialise(const Momentum& system_momentum,
   const auto p_star = 0.5 * std::sqrt(lambda) / system_mass_;
 
   // the spectator follows the beam direction, as seen from the rest frame of the dissociated system
-  const auto beam_in_system =
-      Momentum(beam_momentum)
-          .lorentzBoost(Momentum::fromPxPyPzE(
-              -system_momentum.px(), -system_momentum.py(), -system_momentum.pz(), system_momentum.energy()));
+  const auto beam_in_system = beam_momentum.boostedToRest(system_momentum);
   const auto axis = beam_in_system.p() > 0.
                         ? beam_in_system.unit()
                         : Momentum::randomThetaPhi(*random_generator_, {-M_PI, M_PI}, {0., 2. * M_PI});

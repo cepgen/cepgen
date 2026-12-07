@@ -1,6 +1,6 @@
 /*
  *  CepGen: a central exclusive processes event generator
- *  Copyright (C) 2023-2025  Laurent Forthomme
+ *  Copyright (C) 2023-2026  Laurent Forthomme
  *
  *  This program is free software: you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -48,6 +48,8 @@ public:
   double mass2() const override { return mp2_; }
   bool fragmenting() const final { return true; }
   spdgid_t partonPdgId() const override { return PDG::photon; }
+  bool singleThreaded() const override { return KTFlux::singleThreaded() || sf_->singleThreaded(); }
+
   double fluxMX2(double x, double kt2, double mx2) const override {
     if (!x_range_.contains(x, true))
       return 0.;
@@ -82,7 +84,7 @@ struct BudnevInelasticNucleonKTFlux final : public InelasticNucleonKTFlux {
     const auto xbj = utils::xBj(q2, mass2(), mx2), q_norm = 1. - q2min / q2;
     const double f_D = sf_->F2(xbj, q2) * (xbj / q2) * (1. - x) * q_norm;
     const double f_C = sf_->F1(xbj, q2) * 2. / q2;
-    return alpha_over_pi_ * (f_D + 0.5 * x * x * f_C) * (1. - x) / q2;
+    return alpha_over_pi_ * (f_D + 0.5 * x * x * f_C) / (1. - x) / q2;
   }
 };
 REGISTER_KT_FLUX("Inelastic", 1, InelasticNucleonKTFlux);

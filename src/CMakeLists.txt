@@ -10,6 +10,7 @@ file(GLOB core_sources
 file(GLOB phys_sources
         Event/*.cpp
         FormFactors/*.cpp
+        HelicityAmplitudes/*.cpp
         PartonFluxes/*.cpp
         Physics/*.cpp
         StructureFunctions/*.cpp
@@ -49,6 +50,15 @@ cepgen_build(CepGen
         SOURCES ${core_sources} ${phys_sources} ${proc_sources}
         LIBRARIES ${CEPGEN_CORE_EXT}
         COMPONENT lib)
+
+#----- installed locations of the libraries and data files, used as fallback search paths at runtime
+target_compile_definitions(CepGen PRIVATE
+        CEPGEN_INSTALL_LIBDIR="${CMAKE_INSTALL_FULL_LIBDIR}"
+        CEPGEN_INSTALL_DATADIR="${CMAKE_INSTALL_FULL_DATAROOTDIR}/CepGen")
+if(CEPGEN_EXTRA_SEARCH_PATHS)
+  string(REPLACE ";" ":" extra_search_paths "${CEPGEN_EXTRA_SEARCH_PATHS}")
+  target_compile_definitions(CepGen PRIVATE CEPGEN_EXTRA_SEARCH_PATHS="${extra_search_paths}")
+endif()
 
 file(GLOB exec_sources *.cc)
 message(STATUS "Executables will be linked against CepGen core library")

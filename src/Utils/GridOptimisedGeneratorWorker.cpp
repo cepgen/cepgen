@@ -29,6 +29,7 @@
 #include "CepGen/Utils/RandomGenerator.h"
 #include "CepGen/Utils/String.h"
 #include "CepGen/Utils/TimeKeeper.h"
+#include "CepGen/Utils/Value.h"
 
 using namespace cepgen;
 
@@ -46,6 +47,22 @@ public:
         .setDescription("random number generator engine");
     desc.add("binSize", 3);
     return desc;
+  }
+
+  std::unique_ptr<GeneratorWorker> fork(size_t stream, const Value& cross_section) const override {
+    if (!grid_ || !grid_->prepared())
+      throw CG_FATAL("GridOptimisedGeneratorWorker:fork") << "Grid must be prepared before forking/spawning worker.";
+    auto params = parameters();
+    params.set("randomGenerator",
+               utils::RandomGenerator::streamParameters(steer<ParametersList>("randomGenerator"), stream));
+    auto worker = std::make_unique<GridOptimisedGeneratorWorker>(params);
+    worker->setRunParameters(run_params_, stream);
+    worker->setIntegrator(integrator_);
+    worker->integrand().setStorage(true);  // no grid preparation for this worker: directly store the events
+    worker->integrand().buildLocalModules(stream, cross_section);
+    worker->grid_ = std::make_unique<GridParameters>(*grid_);
+    worker->coordinates_ = std::vector<double>(worker->integrand().size());
+    return worker;
   }
 
   void initialise() override {
@@ -141,7 +158,7 @@ private:
       throw CG_FATAL("GridParameters:setGen") << "Coordinates vector multiplicity is insufficient!";
 
     // main preparation loop
-    utils::ProgressBar progress_bar(grid_->size(), 5);
+    utils::ProgressBar progress_bar(grid_->size());
     auto sum = 0., sum2 = 0., sum2p = 0.;
     for (size_t i = 0; i < grid_->size(); ++i) {
       auto fsum = 0., fsum2 = 0.;

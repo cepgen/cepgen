@@ -45,10 +45,11 @@ namespace cepgen::proc {
     explicit FactorisedProcess(const ParametersList&, const spdgids_t&);  ///< Class constructor
     FactorisedProcess(const FactorisedProcess&);
 
+    static ParametersDescription description();
+
     double computeWeight() override;
     void fillKinematics() final;
-
-    static ParametersDescription description();
+    bool singleThreaded() const override;
 
     bool validatedBeamKinematics();
     utils::RandomGenerator& randomGenerator() const;  ///< Accessor for this process' random number generator
@@ -96,6 +97,10 @@ namespace cepgen::proc {
     std::unique_ptr<utils::RandomGenerator> random_generator_;  ///< Process-local random number generator engine
 
     spdgids_t central_particles_;  ///< List of particle Ids in the central system
+
+    double cm_momentum_{0.};       ///< Beams momentum in the two-beam centre-of-mass frame (in GeV/c)
+    double boost_gamma_{1.};       ///< Lorentz factor of the c.m. -> lab boost (along z)
+    double boost_beta_gamma_{0.};  ///< Lorentz beta*gamma factor of the c.m. -> lab boost (along z)
 
     const Limits x_validity_range_{0., 1.};
     double kin_prefactor_{1.};

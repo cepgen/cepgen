@@ -1,6 +1,6 @@
 /*
  *  CepGen: a central exclusive processes event generator
- *  Copyright (C) 2013-2025  Laurent Forthomme
+ *  Copyright (C) 2013-2026  Laurent Forthomme
  *
  *  This program is free software: you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -26,11 +26,11 @@
 using namespace cepgen;
 
 PDG::PDG() {
-  // PDG id, name, description, colour, mass, width, charge, is fermion
-  define(ParticleProperties(invalid, "invalid", "invalid", 0, -1., -1., {}, false));
-  define(ParticleProperties(diffractiveProton, "diff_proton", "p\u002A", 0, 0., 0., {-3, 3}, false));
-  define(ParticleProperties(pomeron, "pomeron", "\u2119", 0, 0., 0., {}, false));
-  define(ParticleProperties(reggeon, "reggeon", "\u211D", 0, 0., 0., {}, false));
+  // PDG id, name, description, colour, mass, width, charge, spin
+  define(ParticleProperties(invalid, "invalid", "invalid", 0, -1., -1., {}, -1.));
+  define(ParticleProperties(diffractiveProton, "diff_proton", "p\u002A", 0, 0., 0., {-3, 3}, 0.5));
+  define(ParticleProperties(pomeron, "pomeron", "\u2119", 0, 0., 0., {}, -1.));
+  define(ParticleProperties(reggeon, "reggeon", "\u211D", 0, 0., 0., {}, -1.));
 }
 
 PDG& PDG::get() {
@@ -57,7 +57,7 @@ ParticleProperties& PDG::operator[](spdgid_t id) {
 
 void PDG::define(const ParticleProperties& props) {
   if (props.pdgid == PDG::invalid && props.name != "invalid")
-    throw CG_FATAL("PDG:define") << "Trying to define a particle with invalid PDG id: " << props << ".";
+    throw CG_ERROR("PDG:define") << "Trying to define a particle with invalid PDG id: " << props << ".";
   CG_DEBUG("PDG:define").log([&](auto& log) {
     if (has(props.pdgid))
       log << "Updating the properties of a particle with PDG id=" << props.pdgid << ".\n\t"
@@ -92,7 +92,11 @@ double PDG::mass(spdgid_t id) const {
 
 double PDG::width(spdgid_t id) const { return operator()(id).width; }
 
-double PDG::charge(spdgid_t id) const { return operator()(id).integerCharge() * (id / std::abs(id)) * 1. / 3.; }
+double PDG::charge(spdgid_t id) const {
+  if (HeavyIon::isHI(id))  // heavy ions are not in the catalogue: charge is Z
+    return static_cast<double>(static_cast<short>(HeavyIon::fromPdgId(std::abs(id)).Z)) * (id / std::abs(id));
+  return operator()(id).integerCharge() * (id / std::abs(id)) * 1. / 3.;
+}
 
 std::vector<double> PDG::charges(spdgid_t id) const {
   std::vector<double> chs;
@@ -123,7 +127,7 @@ void PDG::dump(std::ostream* os) const {
           "\n%16s %-32s\t"
           "charges: {%6s}, colour factor: %1d, mass: %8.4f GeV/c^2, width: %6.3f GeV.",
           utils::colourise(std::to_string(prt.second.pdgid), utils::Colour::none, utils::Modifier::italic).data(),
-          (utils::boldify(prt.second.name) + " " + (prt.second.fermion ? "fermion" : "boson") + ":").data(),
+          (utils::boldify(prt.second.name) + " " + (prt.second.fermion() ? "fermion" : "boson") + ":").data(),
           utils::merge(prt.second.charges, ",").data(),
           prt.second.colours,
           prt.second.mass,

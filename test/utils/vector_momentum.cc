@@ -33,5 +33,13 @@ int main() {
     const cepgen::Vector vec = mom;
     CG_TEST_EQUAL(static_cast<cepgen::Momentum>(vec), mom, "mom->vec->mom");
   }
+  {
+    const auto system = cepgen::Momentum::fromPxPyPzM(10., -20., 300., 90.);
+    const auto mom = cepgen::Momentum::fromPxPyPzM(1., 2., 3., 5.);
+    const auto boosted = mom.boosted(system);
+    CG_TEST(std::fabs(boosted.mass() - 5.) < 1.e-9, "boosted mass");
+    CG_TEST(boosted.boostedToRest(system).isClose(mom, 1.e-12), "boost round trip");
+    CG_TEST(system.boostedToRest(system).p() < 1.e-9, "system at rest in its own frame");
+  }
   CG_TEST_SUMMARY;
 }

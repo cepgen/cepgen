@@ -65,6 +65,14 @@ bool Momentum::operator==(const Momentum& oth) const {
   return px() == oth.px() && py() == oth.py() && pz() == oth.pz() && energy() == oth.energy();
 }
 
+bool Momentum::isClose(const Momentum& oth, double tolerance) const {
+  const auto lhs = components(), rhs = oth.components();
+  for (size_t i = 0; i < lhs.size(); ++i)
+    if (std::fabs(lhs[i] - rhs[i]) > tolerance * (1. + std::fabs(rhs[i])))
+      return false;
+  return true;
+}
+
 //--- static constructors
 
 Momentum Momentum::fromPtEtaPhiE(double pt, double eta, double phi, double e) {
@@ -239,10 +247,8 @@ Momentum Momentum::randomThetaPhi(utils::RandomGenerator& rng, const Limits& the
 //--- various getters
 
 std::array<double, 5> Momentum::pVector() const {
-  std::array<double, 5> out;
-  std::copy(begin(), end(), out.begin());
-  out[4] = mass();
-  return out;
+  const auto comp = components();
+  return {comp[0], comp[1], comp[2], comp[3], mass()};
 }
 
 Momentum::operator Vector() const { return Vector{px(), py(), pz(), energy()}; }
@@ -380,6 +386,10 @@ Momentum& Momentum::lorentzBoost(const Momentum& mom) {
         .setPz(pz() + gamma2 * bp * norm_mom.pz() + gamma * norm_mom.pz() * energy())
         .setEnergy(gamma * (energy() + bp));*/
 }
+
+Momentum Momentum::boosted(const Momentum& system) const { return Momentum(*this).lorentzBoost(system); }
+
+Momentum Momentum::boostedToRest(const Momentum& system) const { return Momentum(*this).lorentzBoost(-system); }
 
 Momentum& Momentum::rotatePhi(double phi, double sign) {
   const auto sin_phi = std::sin(phi), cos_phi = std::cos(phi);

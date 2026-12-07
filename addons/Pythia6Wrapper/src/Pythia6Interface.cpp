@@ -124,7 +124,6 @@ namespace cepgen::pythia6 {
     prop.width = -1.;  //pmas( pdg_id, 2 ),
     if (const auto ch = pychge(pdg_id); std::fabs(ch) > 0)
       prop.charges = {ch, -ch};
-    prop.fermion = false;
     PDG::get().define(prop);
   }
 }  // namespace cepgen::pythia6

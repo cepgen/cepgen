@@ -1,6 +1,6 @@
 /*
  *  CepGen: a central exclusive processes event generator
- *  Copyright (C) 2017-2025  Laurent Forthomme
+ *  Copyright (C) 2017-2026  Laurent Forthomme
  *
  *  This program is free software: you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -16,6 +16,7 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <cmath>
 #include <iostream>
 
 #include "CepGen/Core/Exception.h"
@@ -34,7 +35,10 @@ ParticleProperties::ParticleProperties(const ParametersList& params) : SteeredOb
       .add("mass", mass)
       .add("width", width)
       .add("charges", charges)
-      .add("fermion", fermion);
+      .add("spin", spin);
+  if (hasSpin() && std::fabs(2. * spin - std::round(2. * spin)) > 1.e-9)
+    throw CG_ERROR("ParticleProperties") << "Invalid spin for particle '" << name << "': " << spin
+                                         << ". It must be a multiple of 1/2.";
 }
 
 ParticleProperties::ParticleProperties(pdgid_t _pdg_id,
@@ -44,7 +48,7 @@ ParticleProperties::ParticleProperties(pdgid_t _pdg_id,
                                        double _mass,
                                        double _width,
                                        const std::vector<int>& _charges,
-                                       bool _fermion)
+                                       double _spin)
     : ParticleProperties(ParametersList()
                              .set("pdgid"s, _pdg_id)
                              .set("name", _name)
@@ -53,7 +57,9 @@ ParticleProperties::ParticleProperties(pdgid_t _pdg_id,
                              .set("mass", _mass)
                              .set("width", _width)
                              .set("charges", _charges)
-                             .set("fermion", _fermion)) {}
+                             .set("spin", _spin)) {}
+
+bool ParticleProperties::fermion() const { return hasSpin() && static_cast<long>(std::lround(2. * spin)) % 2 == 1; }
 
 short ParticleProperties::integerCharge() const {
   if (charges.empty())
@@ -73,7 +79,9 @@ ParametersDescription ParticleProperties::description() {
   desc.add("mass", 0.).setDescription("particle mass (in GeV/c^2)");
   desc.add("width", 0.).setDescription("particle width (in GeV)");
   desc.add("charges", std::vector<int>{}).setDescription("possible electric charges (in units of e)");
-  desc.add("fermion", false).setDescription("is the particle following the Fermi-Dirac statistics?");
+  desc.add("spin", -1.)
+      .setDescription(
+          "particle spin, in units of hbar (multiple of 1/2; negative: not defined). Half-integer: fermion");
   return desc;
 }
 
@@ -82,6 +90,7 @@ namespace cepgen {
     return os << (prop.name.empty() ? "unnamed" : prop.name) << "{"
               << "pdgid="s << prop.pdgid << ",desc=" << prop.human_name << ",colours=" << prop.colours
               << ",mass=" << prop.mass << ",width=" << prop.width << ",charges={" << utils::merge(prop.charges, ", ")
-              << "}" << (prop.fermion ? ",fermion" : "") << "}";
+              << "}" << (prop.fermion() ? ",fermion" : "")
+              << (prop.hasSpin() ? ",spin=" + std::to_string(prop.spin) : "") << "}";
   }
 }  // namespace cepgen
