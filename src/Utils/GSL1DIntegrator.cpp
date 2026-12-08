@@ -1,6 +1,6 @@
 /*
  *  CepGen: a central exclusive processes event generator
- *  Copyright (C) 2022-2025  Laurent Forthomme
+ *  Copyright (C) 2022-2026  Laurent Forthomme
  *
  *  This program is free software: you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -17,6 +17,9 @@
  */
 
 #include <gsl/gsl_version.h>
+
+#include <memory>
+#include <mutex>
 
 #if defined(GSL_MAJOR_VERSION) && (GSL_MAJOR_VERSION > 2 || (GSL_MAJOR_VERSION == 2 && GSL_MINOR_VERSION >= 4))
 
@@ -126,10 +129,17 @@ private:
           throw CG_FATAL("GSL1DIntegrator")
               << "Invalid fixed quadrature type: " << static_cast<int>(fixed_type_) << ".";
       }
-      std::unique_ptr<gsl_integration_fixed_workspace, void (*)(gsl_integration_fixed_workspace*)> workspace(
-          gsl_integration_fixed_alloc(type, nodes_, range.min(), range.max(), alpha_, beta_),
-          gsl_integration_fixed_free);
-      res = gsl_integration_fixed(wrp, &result, workspace.get());
+      std::shared_ptr<const gsl_integration_fixed_workspace> workspace;  // kept alive even if another call rebuilds
+      {  // the quadrature rule only depends on the range (and steering parameters): build it once per range
+        std::lock_guard<std::mutex> lock(fixed_mutex_);
+        if (!fixed_workspace_ || range != fixed_range_) {
+          fixed_workspace_.reset(gsl_integration_fixed_alloc(type, nodes_, range.min(), range.max(), alpha_, beta_),
+                                 gsl_integration_fixed_free);
+          fixed_range_ = range;
+        }
+        workspace = fixed_workspace_;
+      }
+      res = gsl_integration_fixed(wrp, &result, workspace.get());  // read-only use of the rule
     } else if (mode_ == Mode::QNG) {
       size_t neval;
       res = gsl_integration_qng(
@@ -181,6 +191,9 @@ private:
     return {};
 #endif
   }
+  mutable std::shared_ptr<gsl_integration_fixed_workspace> fixed_workspace_;  ///< cached quadrature rule
+  mutable Limits fixed_range_;                                                ///< its range
+  mutable std::mutex fixed_mutex_;
   const ParametersList integrand_parameters_;
   const Mode mode_;
   const FixedType fixed_type_;
