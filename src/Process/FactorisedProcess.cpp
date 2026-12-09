@@ -197,8 +197,8 @@ void FactorisedProcess::prepareKinematics() {
   parton_samplers_[0]->initialise(kinematics(), PartonSampler::Side::positive);
   parton_samplers_[1]->initialise(kinematics(), PartonSampler::Side::negative);
   {  // register the samplers' variables, interleaved between beams (var1(+z), var1(-z), var2(+z), var2(-z), ...)
-    const auto pos_vars = parton_samplers_[0]->integrationVariables(kinematics().cuts().initial),
-               neg_vars = parton_samplers_[1]->integrationVariables(kinematics().cuts().initial);
+    const auto pos_vars = parton_samplers_.at(0)->integrationVariables(kinematics().cuts().initial),
+               neg_vars = parton_samplers_.at(1)->integrationVariables(kinematics().cuts().initial);
     for (size_t i = 0; i < std::max(pos_vars.size(), neg_vars.size()); ++i) {
       if (i < pos_vars.size())
         cepgen::defineVariable(*this, pos_vars.at(i));
@@ -224,11 +224,14 @@ void FactorisedProcess::prepareKinematics() {
   // register all process-dependent variables
   prepareFactorisedPhaseSpace();
 
-  // register the outgoing remnants' variables
-  if (!kinematics().incomingBeams().positive().elastic())
-    defineVariable(mX2(), Mapping::square, kinematics().cuts().remnants.mx, "Positive-z beam remnant squared mass");
-  if (!kinematics().incomingBeams().negative().elastic())
-    defineVariable(mY2(), Mapping::square, kinematics().cuts().remnants.mx, "Negative-z beam remnant squared mass");
+  // if parton fluxes differential in remnant mass -> register the outgoing remnants' variables
+  // else (fluxes already integrated over it, e.g. collinear PDFs) -> the remnant keeps the beam particle's mass
+  // (as initialised in Process::prepareKinematics), consistently with the kinematic limits assumed by such fluxes
+  const auto& mx_range = kinematics().cuts().remnants.mx;
+  if (!kinematics().incomingBeams().positive().elastic() && !parton_samplers_.at(0)->elastic())
+    defineVariable(mX2(), Mapping::square, mx_range, "Positive-z beam remnant squared mass");
+  if (!kinematics().incomingBeams().negative().elastic() && !parton_samplers_.at(1)->elastic())
+    defineVariable(mY2(), Mapping::square, mx_range, "Negative-z beam remnant squared mass");
   // symmetrisation of the phase space: factor 2 in Jacobian for single-dissociation
   kin_prefactor_ = symmetrise_ && (kinematics().incomingBeams().mode() == mode::Kinematics::ElasticInelastic ||
                                    kinematics().incomingBeams().mode() == mode::Kinematics::InelasticElastic)

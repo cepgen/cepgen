@@ -41,6 +41,7 @@ PartonSampler::PartonSampler(const ParametersList& params)
 void PartonSampler::initialise(const Kinematics& kin, Side side) {
   side_ = side;
   const auto& beam = side_ == Side::positive ? kin.incomingBeams().positive() : kin.incomingBeams().negative();
+  elastic_beam_ = beam.elastic();
   auto params = beam.partonFluxParameters();
   if (params.name().empty())  // no flux steered by the user; pick the default one for this beam type
     params = defaultFluxParameters(beamCategory(beam), beam, kin).validate(params);
@@ -174,7 +175,23 @@ std::unique_ptr<PartonFlux> CollinearPartonSampler::buildFlux(const ParametersLi
   return CollinearFluxFactory::get().build(params);
 }
 
-void CollinearPartonSampler::fluxInitialised() { coll_flux_ = &flux<CollinearFlux>(); }
+void CollinearPartonSampler::fluxInitialised() {
+  if (elastic_beam_)
+    return;
+  if (flux<CollinearFlux>().differentialInRemnantMass())
+    CG_DEBUG("CollinearPartonSampler:fluxInitialised")
+        << sideLabel() << " collinear flux '" << flux<CollinearFlux>().name()
+        << "' will be evaluated differentially in the remnant mass.";
+  else {
+    if (!flux<CollinearFlux>().fragmenting())
+      CG_WARNING("CollinearPartonSampler:fluxInitialised")
+          << sideLabel() << " beam is dissociative, but its collinear flux '" << flux<CollinearFlux>().name()
+          << "' describes an elastic emission.";
+    CG_DEBUG("CollinearPartonSampler:fluxInitialised")
+        << sideLabel() << " collinear flux '" << flux<CollinearFlux>().name()
+        << "' is integrated over the remnant mass; the latter is not integrated by the process.";
+  }
+}
 
 std::vector<IntegrationVariable> CollinearPartonSampler::integrationVariables(const cuts::Initial& cuts) {
   // as for the kT-factorised case, the lower bound must lie well below the flux knee (Q2min ~ (x*m_beam)^2)
@@ -193,4 +210,12 @@ Momentum CollinearPartonSampler::partonMomentum() const {
   return Momentum::fromPtYPhiM(0., 0., 0., std::sqrt(t_));
 }
 
-double CollinearPartonSampler::weight(double x, double) const { return coll_flux_->fluxQ2(x, t_) / t_; }
+bool CollinearPartonSampler::elastic() const {
+  return elastic_beam_ || !flux<CollinearFlux>().differentialInRemnantMass();
+}
+
+double CollinearPartonSampler::weight(double x, double mx2) const {
+  if (elastic())  // elastic emission, or flux already integrated over remnant mass
+    return flux<CollinearFlux>().fluxQ2(x, t_) / t_;
+  return flux<CollinearFlux>().fluxQ2MX2(x, t_, mx2) / t_;  // remnant mass integration also integrates flux
+}

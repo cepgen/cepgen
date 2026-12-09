@@ -60,6 +60,8 @@ namespace cepgen {
     void initialise(const Kinematics&, Side);
 
     virtual bool ktFactorised() const = 0;  ///< Does the parton carry a primordial kT?
+    /// Is the flux weight differential in the remnant squared mass (to be integrated by the consumer process)?
+    virtual bool elastic() const { return elastic_beam_; }
     /// List of integration variables required by this sampler (to be registered by the consumer process)
     virtual std::vector<IntegrationVariable> integrationVariables(const cuts::Initial&) = 0;
     virtual Momentum partonMomentum() const = 0;  ///< Parton 4-momentum seed for the current phase space point
@@ -84,14 +86,14 @@ namespace cepgen {
     virtual ParametersDescription defaultFluxParameters(BeamCategory, const Beam&, const Kinematics&) const = 0;
     /// Build (and type-check) a flux object of this sampler's family
     virtual std::unique_ptr<PartonFlux> buildFlux(const ParametersList&) const = 0;
-    virtual void fluxInitialised() {}  ///< Hook called once the flux object is built
-    /// Side-dependent variable name/description helpers
-    std::string variableName(const std::string& base) const;
+    virtual void fluxInitialised() {}                         ///< Hook called once the flux object is built
+    std::string variableName(const std::string& base) const;  ///< Side-dependent variable name/description helpers
     std::string sideLabel() const;
 
     const bool log_parton_virtuality_;  ///< Generate linearly in log(Q^2) instead of Q^2?
-    Side side_{Side::positive};
-    std::unique_ptr<PartonFlux> flux_;
+    Side side_{Side::positive};         ///< Beam direction
+    bool elastic_beam_{true};           ///< Will the beam remain intact after emission?
+    std::unique_ptr<PartonFlux> flux_;  ///< Parton flux associated to this beam
   };
 
   /// Sampler for kT-factorised (unintegrated) parton fluxes: two variables, parton qT and its azimuthal angle
@@ -120,6 +122,7 @@ namespace cepgen {
     using PartonSampler::PartonSampler;
 
     bool ktFactorised() const override { return false; }
+    bool elastic() const override;  ///< Is the sampler diffractive mass-dependent?
     std::vector<IntegrationVariable> integrationVariables(const cuts::Initial&) override;
     Momentum partonMomentum() const override;
     double weight(double x, double mx2) const override;
@@ -129,8 +132,7 @@ namespace cepgen {
     std::unique_ptr<PartonFlux> buildFlux(const ParametersList&) const override;
     void fluxInitialised() override;
 
-    const CollinearFlux* coll_flux_{nullptr};  ///< Type-casted flux (NOT owning)
-    double t_{0.};                             ///< Parton virtuality
+    double t_{0.};  ///< Parton virtuality
   };
 }  // namespace cepgen
 
