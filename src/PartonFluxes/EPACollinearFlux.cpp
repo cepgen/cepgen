@@ -39,15 +39,15 @@ public:
     if (ff_->fragmenting()) {
       // for a dissociative emission, the flux may also be evaluated differentially in the remnant mass, from the
       // structure functions (and remnant mass range) the fragmenting form factors are integrated over
-      const auto ff_params = FormFactorsFactory::get()
-                                 .describeParameters(steer<ParametersList>("formFactors").name())
-                                 .validate(steer<ParametersList>("formFactors"));
-      if (Limits mx_range; ff_params.has<ParametersList>("structureFunctions") && ff_params.cast("mxRange", mx_range) &&
-                           mx_range.valid()) {
-        sf_ = StructureFunctionsFactory::get().build(ff_params.get<ParametersList>("structureFunctions"));
-        mx2_range_ = Limits{mx_range.min() * mx_range.min(), mx_range.max() * mx_range.max()};
-        compute_fm_ = ff_params.has<bool>("computeFM") && ff_params.get<bool>("computeFM");
-      }
+      if (const auto ff_params = FormFactorsFactory::get()
+                                     .describeParameters(steer<ParametersList>("formFactors").name())
+                                     .validate(steer<ParametersList>("formFactors"));
+          ff_params.has<ParametersList>("structureFunctions"))
+        if (Limits mx_range; ff_params.cast("mxRange", mx_range) && mx_range.valid()) {
+          sf_ = StructureFunctionsFactory::get().build(ff_params.get<ParametersList>("structureFunctions"));
+          mx2_range_ = mx_range.apply([](double extremum) { return extremum * extremum; });
+          compute_fm_ = ff_params.has<bool>("computeFM") && ff_params.get<bool>("computeFM");
+        }
     }
   }
 
