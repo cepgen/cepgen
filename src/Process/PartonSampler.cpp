@@ -210,13 +210,12 @@ Momentum CollinearPartonSampler::partonMomentum() const {
   return Momentum::fromPtYPhiM(0., 0., 0., std::sqrt(t_));
 }
 
-bool CollinearPartonSampler::usesRemnantMass() const {
-  return !elastic_beam_ && flux<CollinearFlux>().differentialInRemnantMass();
+bool CollinearPartonSampler::elastic() const {
+  return elastic_beam_ || !flux<CollinearFlux>().differentialInRemnantMass();
 }
 
 double CollinearPartonSampler::weight(double x, double mx2) const {
-  if (usesRemnantMass())  // the process' remnant mass integration also integrates the flux
-    return flux<CollinearFlux>().fluxQ2MX2(x, t_, mx2) / t_;
-  return flux<CollinearFlux>().fluxQ2(x, t_) /
-         t_;  // elastic emission, or flux already integrated over the remnant mass
+  if (elastic())  // elastic emission, or flux already integrated over remnant mass
+    return flux<CollinearFlux>().fluxQ2(x, t_) / t_;
+  return flux<CollinearFlux>().fluxQ2MX2(x, t_, mx2) / t_;  // remnant mass integration also integrates flux
 }

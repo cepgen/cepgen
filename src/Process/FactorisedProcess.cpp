@@ -228,16 +228,16 @@ void FactorisedProcess::prepareKinematics() {
   // else (fluxes already integrated over it, e.g. collinear PDFs) -> remnant produced at lowest mass allowed
   const auto& mx_range = kinematics().cuts().remnants.mx;
   if (!kinematics().incomingBeams().positive().elastic()) {
-    if (parton_samplers_.at(0)->usesRemnantMass())
-      defineVariable(mX2(), Mapping::square, mx_range, "Positive-z beam remnant squared mass");
-    else
+    if (parton_samplers_.at(0)->elastic())
       mX2() = std::pow(mx_range.min(), 2);
+    else
+      defineVariable(mX2(), Mapping::square, mx_range, "Positive-z beam remnant squared mass");
   }
   if (!kinematics().incomingBeams().negative().elastic()) {
-    if (parton_samplers_.at(1)->usesRemnantMass())
-      defineVariable(mY2(), Mapping::square, mx_range, "Negative-z beam remnant squared mass");
-    else
+    if (parton_samplers_.at(1)->elastic())
       mY2() = std::pow(mx_range.min(), 2);
+    else
+      defineVariable(mY2(), Mapping::square, mx_range, "Negative-z beam remnant squared mass");
   }
   // symmetrisation of the phase space: factor 2 in Jacobian for single-dissociation
   kin_prefactor_ = symmetrise_ && (kinematics().incomingBeams().mode() == mode::Kinematics::ElasticInelastic ||

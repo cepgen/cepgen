@@ -61,7 +61,7 @@ namespace cepgen {
 
     virtual bool ktFactorised() const = 0;  ///< Does the parton carry a primordial kT?
     /// Is the flux weight differential in the remnant squared mass (to be integrated by the consumer process)?
-    virtual bool usesRemnantMass() const { return !elastic_beam_; }
+    virtual bool elastic() const { return elastic_beam_; }
     /// List of integration variables required by this sampler (to be registered by the consumer process)
     virtual std::vector<IntegrationVariable> integrationVariables(const cuts::Initial&) = 0;
     virtual Momentum partonMomentum() const = 0;  ///< Parton 4-momentum seed for the current phase space point
@@ -122,7 +122,7 @@ namespace cepgen {
     using PartonSampler::PartonSampler;
 
     bool ktFactorised() const override { return false; }
-    bool usesRemnantMass() const override;  ///< Is the sampler diffractive mass-dependent?
+    bool elastic() const override;  ///< Is the sampler diffractive mass-dependent?
     std::vector<IntegrationVariable> integrationVariables(const cuts::Initial&) override;
     Momentum partonMomentum() const override;
     double weight(double x, double mx2) const override;
