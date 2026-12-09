@@ -95,7 +95,6 @@ private:
   double mass2() const override { return beam_particle_mass2_; }
   const std::unique_ptr<formfac::Parameterisation> ff_;
   const double beam_particle_mass2_;
-  const double mp2_{std::pow(PDG::get().mass(PDG::proton), 2)};
   std::unique_ptr<strfun::Parameterisation> sf_;  ///< structure functions for the mX-differential evaluation
   Limits mx2_range_;                              ///< remnant squared mass range for the mX-differential flux
   bool compute_fm_{false};

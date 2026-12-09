@@ -24,6 +24,10 @@
 
 namespace cepgen {
   class Beam;
+}  // namespace cepgen
+
+namespace cepgen {
+  /// A general factorised parton flux modelling
   class PartonFlux : public NamedModule<PartonFlux> {
   public:
     explicit PartonFlux(const ParametersList&);
@@ -37,9 +41,10 @@ namespace cepgen {
     virtual void initialise(const Beam&) {}              ///< Initiate the parton flux from beam info
 
   protected:
-    const double alpha_over_pi_;
-    const double mp_, mp2_;
-    const Limits x_range_{0., 1.};
+    const double alpha_over_pi_;    ///< \f$\alpha_{EM}/\pi\f$
+    const double mp_;               ///< Proton mass, in GeV/c^2
+    const double mp2_;              ///< Squared proton mass, in GeV^2/c^4
+    const Limits x_range_{0., 1.};  ///< Allowed fractional momentum range
   };
 }  // namespace cepgen
 
