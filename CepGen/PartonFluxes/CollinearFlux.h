@@ -31,6 +31,11 @@ namespace cepgen {
 
     virtual double fluxQ2(double x, double q2) const;         ///< Compute the collinear flux for an x/virtuality
     virtual double fluxMX2(double x, double mf2 = 0.) const;  ///< Compute the collinear flux for an x/remnant mass
+    /// Can this (fragmenting) flux be evaluated differentially in the remnant squared mass?
+    virtual bool differentialInRemnantMass() const { return false; }
+    /// Collinear flux differential in the remnant squared mass, \f$\mathrm{d}f/\mathrm{d}m_X^2\f$, for an
+    /// x/virtuality/remnant squared mass (only if differentialInRemnantMass())
+    virtual double fluxQ2MX2(double x, double q2, double mx2) const;
 
     bool ktFactorised() const final { return false; }
   };
