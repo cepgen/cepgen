@@ -30,12 +30,12 @@ namespace cepgen::survival {
   /// Survival factor parameterised as a mathematical expression of event-level quantities
   /// \note Variables follow the event browser syntax, e.g. m(4) for the two-parton system mass, pt(41) for the
   ///  positive-z parton transverse momentum, or m(3) for the positive-z outgoing beam system mass.
-  class FunctionalSurvivalFactor final : public SurvivalFactor {
+  class Functional final : public SurvivalFactor {
   public:
-    explicit FunctionalSurvivalFactor(const ParametersList& params)
+    explicit Functional(const ParametersList& params)
         : SurvivalFactor(params), variables_(steer<std::vector<std::string> >("variables")) {
       if (variables_.empty())
-        throw CG_FATAL("SurvivalFactor:functional") << "At least one event variable must be specified.";
+        throw CG_ERROR("SurvivalFactor:functional") << "At least one event variable must be specified.";
       functional_ = FunctionalFactory::get().build(
           steer<std::string>("functionalEngine"),
           utils::Functional::fromExpression(steer<std::string>("expression"), variables_));
@@ -66,5 +66,5 @@ namespace cepgen::survival {
     mutable std::vector<double> values_;
   };
 }  // namespace cepgen::survival
-using cepgen::survival::FunctionalSurvivalFactor;
+using FunctionalSurvivalFactor = cepgen::survival::Functional;
 REGISTER_SURVIVAL_FACTOR("functional", FunctionalSurvivalFactor);

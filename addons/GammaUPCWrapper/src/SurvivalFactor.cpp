@@ -60,7 +60,7 @@ namespace gammaUPC {
 
     double operator()(const Event& event) const override {
       if (!initialised_)
-        initialise(event);
+        throw CG_ERROR("gammaUPC:SurvivalFactor:call") << "Modelling was not yet initialised.";
       double q_plus = 0., q_minus = 0.;
       for (const auto& part : event(Particle::Role::CentralSystem)) {
         const auto& mom = part.momentum();
@@ -77,10 +77,7 @@ namespace gammaUPC {
     }
     bool singleThreaded() const override { return true; }  ///< gammaUPC Fortran module variables
 
-  private:
-    enum struct BeamsMode { pp, pB, Ap, AB };
-
-    void initialise(const Event& event) const {
+    void initialise(const Event& event) override {
       const std::array<const Particle*, 2> beams{&event.oneWithRole(Particle::Role::IncomingBeam1),
                                                  &event.oneWithRole(Particle::Role::IncomingBeam2)};
       std::array<int, 2> z{1, 1}, a{1, 1};
@@ -100,7 +97,7 @@ namespace gammaUPC {
         beams_mode_ = heavy_ion.at(1) ? BeamsMode::pB : BeamsMode::pp;
       if (form_factor_ == FormFactor::ChFF && beams_mode_ != BeamsMode::pp &&
           heavy_ion_mode_ != HeavyIonMode::WoodsSaxon)
-        throw CG_FATAL("gammaUPC:SurvivalFactor")
+        throw CG_FATAL("gammaUPC:SurvivalFactor:initialise")
             << "ChFF photon fluxes are only available with the Woods-Saxon heavy ion modelling in gammaUPC.";
       setFormFactor(form_factor_, proton_ff_correction_);  // before any flux evaluation (cached grids)
       if (beams_mode_ == BeamsMode::Ap) {  // gammaUPC expects proton as first beam for asymmetric collisions
@@ -113,10 +110,13 @@ namespace gammaUPC {
       if (beams_mode_ == BeamsMode::Ap)
         std::swap(to_collider_.ebeam[0], to_collider_.ebeam[1]);
       initialised_ = true;
-      CG_DEBUG("gammaUPC:SurvivalFactor")
+      CG_DEBUG("gammaUPC:SurvivalFactor:initialise")
           << "Initialised with beams content passed through: " << beams_content
           << ", beams energies: " << to_collider_.ebeam[0] << "/" << to_collider_.ebeam[1] << " GeV.";
     }
+
+  private:
+    enum struct BeamsMode { pp, pB, Ap, AB };
 
     double twoPhotonFlux(double x1, double x2, bool no_hadronic_interaction) const {
       const int no_had = no_hadronic_interaction ? 1 : 0;
@@ -130,7 +130,8 @@ namespace gammaUPC {
         case BeamsMode::AB:
           return twoPhotonFluxAB(x1, x2, no_had, heavy_ion_mode_);
       }
-      throw CG_FATAL("gammaUPC:SurvivalFactor") << "Unknown beams mode: " << static_cast<int>(beams_mode_) << ".";
+      throw CG_FATAL("gammaUPC:SurvivalFactor:twoPhotonFlux")
+          << "Unknown beams mode: " << static_cast<int>(beams_mode_) << ".";
     }
 
     const bool force_p_non_hadronisation_;
@@ -139,10 +140,10 @@ namespace gammaUPC {
     const bool proton_ff_correction_;
 
     // beams information, retrieved from the first event
-    mutable bool initialised_{false};
-    mutable BeamsMode beams_mode_{BeamsMode::pp};
-    mutable std::array<double, 2> beams_light_cone_{0., 0.};  ///< beams p^+ (positive-z) and p^- (negative-z)
-    mutable std::array<double, 2> mass_numbers_{1., 1.};      ///< beams mass numbers (1 for protons)
+    bool initialised_{false};
+    BeamsMode beams_mode_{BeamsMode::pp};
+    std::array<double, 2> beams_light_cone_{0., 0.};  ///< beams p^+ (positive-z) and p^- (negative-z)
+    std::array<double, 2> mass_numbers_{1., 1.};      ///< beams mass numbers (1 for protons)
   };
 }  // namespace gammaUPC
 using gammaUPCSurvivalFactor = gammaUPC::SurvivalFactor;
