@@ -66,5 +66,5 @@ namespace cepgen::survival {
     mutable std::vector<double> values_;
   };
 }  // namespace cepgen::survival
-using cepgen::survival::Functional;
-REGISTER_SURVIVAL_FACTOR("functional", Functional);
+using FunctionalSurvivalFactor = cepgen::survival::Functional;
+REGISTER_SURVIVAL_FACTOR("functional", FunctionalSurvivalFactor);
