@@ -35,14 +35,13 @@
 namespace cepgen::survival {
   /// Survival factor for two-photon processes with one lepton and one proton beam.
   ///
-  /// The lepton has no strong interaction: the hadron only breaks up if the two-photon fusion point lies inside
-  /// of it (b < R). S^2 is therefore the fraction of the hadron photon flux N(xi,b) outside of this hard sphere,
-  ///   S^2(xi) = 1 - int_{b<R} d^2b N(xi,b) / int d^2b N(xi,b),
-  /// \cite Shao:2022cly (Eqs. 5 & 16), with xi = omega/gamma_L and
-  ///   N(xi,b) ~ A^2(xi,b), A = int dk k^2 F(k^2+xi^2) J_1(bk)/(k^2+xi^2).
-  /// For the standard dipole F(q^2) = (1+q^2/Lambda^2)^-2, A is known in closed form
+  /// No strong interaction for lepton -> hadron only breaks up if the two-photon fusion point is inside (b < R)
+  /// -> S^2 = fraction of hadron-photon flux N(xi,b) outside of this hard sphere
+  /// \cite Shao:2022cly (Eqs. 5 & 16), with xi = omega/gamma_L & N(xi,b) ~ A^2(xi,b), with
+  ///  A = int dk k^2 F(k^2+xi^2) J_1(bk)/(k^2+xi^2).
+  /// \note Standard dipole F(q^2) = (1+q^2/Lambda^2)^-2 -> A known in closed form:
   ///   A = xi K_1(xi b) - mu K_1(mu b) - (Lambda^2 b/2) K_0(mu b),  mu^2 = Lambda^2 + xi^2,
-  /// and, by Parseval's theorem, the total is int d^2b N = 2 pi int dk k^3 F^2(k^2+xi^2)/(k^2+xi^2)^2.
+  /// Parseval's theorem -> total = int d^2b N = 2 pi int dk k^3 F^2(k^2+xi^2)/(k^2+xi^2)^2.
   class LeptonHadron final : public SurvivalFactor {
   public:
     explicit LeptonHadron(const ParametersList& params)
@@ -103,7 +102,7 @@ namespace cepgen::survival {
     }
 
   private:
-    /// int_{b<R} d^2b A^2(xi,b)
+    /// \f$\int_{b<R} {\rm d}^2b A^2(xi,b)\f$
     double innerFlux(double xi) const {
       const auto mu = std::sqrt(lambda2_ + xi * xi);
       return 2. * M_PI *
@@ -115,7 +114,7 @@ namespace cepgen::survival {
                  },
                  Limits{0., radius_});
     }
-    /// int d^2b A^2(xi,b), integrated in log(k)
+    /// \f$\int {\rm d}^2b A^2(xi,b)\f$, integrated in \f$\log{k}\f$
     double totalFlux(double xi) const {
       return 2. * M_PI *
              integrator_->integrate(
@@ -126,11 +125,11 @@ namespace cepgen::survival {
                  Limits{std::log(1.e-3 * xi), std::log(1.e3 * std::sqrt(lambda2_))});
     }
 
-    const std::unique_ptr<Integrator> integrator_;  ///< 1D integrator (e.g. GSL)
-    const double radius_;                           ///< hard-sphere radius, in GeV^-1
-    const double lambda2_;                          ///< dipole form factor scale, in GeV^2
-    enum struct Mode { invalid, eh, he, ee } mode_{Mode::invalid};
-    double hadron_mass_{0.};        ///< hadron beam mass, in GeV
+    const std::unique_ptr<Integrator> integrator_;                  ///< 1D integrator
+    const double radius_;                                           ///< hard-sphere radius, in GeV^-1
+    const double lambda2_;                                          ///< dipole form factor scale, in GeV^2
+    enum struct Mode { invalid, eh, he, ee } mode_{Mode::invalid};  ///< event topology
+    double hadron_mass_{0.};                                        ///< hadron beam mass, in GeV
     double hadron_light_cone_{0.};  ///< hadron beam light cone momentum (P+ or P-), in GeV
   };
 }  // namespace cepgen::survival
