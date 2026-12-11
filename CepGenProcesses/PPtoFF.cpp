@@ -24,23 +24,20 @@
 #include "CepGen/Physics/PDG.h"
 #include "CepGen/Utils/Math.h"
 #include "CepGen/Utils/RandomGenerator.h"
-#include "PPtoPair.h"
+#include "PPtoFF.h"
 
-using namespace cepgen;
 using namespace std::string_literals;
 
-/// Compute the 2-to-4 matrix element for a CE \f$\gamma\gamma\rightarrow f\bar f\f$ process
-class PPtoFF final : public cepgen::proc::PPtoPair {
-public:
-  explicit PPtoFF(const ParametersList& params)
+namespace cepgen::proc {
+  PPtoFF::PPtoFF(const ParametersList& params)
       : PPtoPair(params,
                  PolarisationState{PolarisationState::Mode::TT},
                  spdgids_t{+static_cast<spdgid_t>(params.get<ParticleProperties>("pair").pdgid),
                            -static_cast<spdgid_t>(params.get<ParticleProperties>("pair").pdgid)}) {}
 
-  proc::ProcessPtr clone() const override { return std::make_unique<PPtoFF>(parameters()); }
+  ProcessPtr PPtoFF::clone() const { return std::make_unique<PPtoFF>(parameters()); }
 
-  static ParametersDescription description() {
+  ParametersDescription PPtoFF::description() {
     auto desc = PPtoPair::description();
     desc.setDescription("γγ → f⁺f¯");
     desc.addAs<int, pdgid_t>("pair", PDG::muon).setDescription("type of central particles emitted");
@@ -49,8 +46,7 @@ public:
     return desc;
   }
 
-private:
-  void prepareFactorisedPhaseSpace() override {
+  void PPtoFF::prepareFactorisedPhaseSpace() {
     PPtoPair::prepareFactorisedPhaseSpace();
     const auto cs_prop = PDG::get()(central().at(0));
     // define central particle properties and couplings with partons
@@ -70,7 +66,13 @@ private:
     if (!kinematics().cuts().central.pt_diff.valid())
       kinematics().cuts().central.pt_diff = {0., 50.};
   }
-  double computeFactorisedMatrixElement() override {
+
+  double PPtoFF::onShellPrefactor(double /*s_hat*/, double t_hat) const {
+    const auto q = std::sqrt(std::fabs(t_hat));  // t-hat negative in region of interest
+    return colour_factor_ * g_part1_(q) * g_part2_(q);
+  }
+
+  double PPtoFF::computeFactorisedMatrixElement() {
     switch (method_) {
       case Mode::onShell: {
         const double s_hat = shat(), t_hat = that(), u_hat = uhat();  // buffer Mandelstam variables
@@ -78,8 +80,7 @@ private:
 
         if (t_hat == mx12_ || u_hat == mx12_)
           return 0.;
-        const auto q = std::sqrt(std::fabs(t_hat));  // t-hat negative in region of interest
-        const auto prefactor = colour_factor_ * g_part1_(q) * g_part2_(q);
+        const auto prefactor = onShellPrefactor(s_hat, t_hat);
         if (!utils::positive(prefactor))
           return 0.;
 
@@ -99,8 +100,9 @@ private:
         throw CG_FATAL("PPtoFF") << "Invalid ME calculation method (" << static_cast<int>(method_) << ")!";
     }
   }
-  double phiMatrixElement(
-      double zp, double zm, double q2, const Momentum& vec_pho, const Momentum& vec_qt) const override {
+
+  double PPtoFF::phiMatrixElement(
+      double zp, double zm, double q2, const Momentum& vec_pho, const Momentum& vec_qt) const {
     const auto vec_kt = Momentum(zm * pc(0) - zp * pc(1)).transverse();
     const auto phi_p = vec_kt + zp * vec_qt, phi_m = vec_kt - zm * vec_qt;
     const auto zpm = zp * zm, eps2 = mx12_ + zpm * q2;
@@ -119,6 +121,6 @@ private:
             (osp_.term_tt2 * 2. * zpm * (cross * cross - dot * dot) / vec_pho.pt2()) -
             (osp_.term_lt * 4. * zpm * (zp - zm) * phi_0 * dot));
   }
-};
+}  // namespace cepgen::proc
 
 REGISTER_PROCESS("pptoff", PPtoFF);

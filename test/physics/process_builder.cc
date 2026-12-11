@@ -38,6 +38,9 @@ int main(int argc, char* argv[]) {
       .addOptionalArgument("include-madgraph"s, "include MG5_aMC process?", &include_mg5_proc, true)
       .parse();
 
+  cepgen::PDG::get().define(cepgen::ParticleProperties(
+      4110000, "monopole", "m", 0, 1000., 0., {0}, 0.5));  // define monopolium in PDG table (neutral, spin-1/2)
+
   CG_LOG << "Will test process(es): " << processes << ".";
   for (const auto& proc_name : processes) {
     auto proc_name_fix = proc_name;
@@ -68,6 +71,13 @@ int main(int argc, char* argv[]) {
           cs.at(0).integerPdgId(), +static_cast<int>(cepgen::PDG::muon), proc_name + " first outgoing particle");
       CG_TEST_EQUAL(
           cs.at(1).integerPdgId(), -static_cast<int>(cepgen::PDG::muon), proc_name + " second outgoing particle");
+    }
+    if (proc_name == "pptomm"s) {
+      CG_TEST_EQUAL(proc->event().particles().size(), 9, proc_name + " particles content");
+      const auto& cs = proc->event()(cepgen::Particle::Role::CentralSystem);
+      CG_TEST_EQUAL(cs.size(), 2, proc_name + " outgoing state");
+      CG_TEST_EQUAL(cs.at(0).integerPdgId(), +4110000, proc_name + " first outgoing particle");
+      CG_TEST_EQUAL(cs.at(1).integerPdgId(), -4110000, proc_name + " second outgoing particle");
     }
     if (proc_name == "pptoww"s) {
       CG_TEST_EQUAL(proc->event().particles().size(), 9, proc_name + " particles content");
