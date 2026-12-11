@@ -54,14 +54,13 @@ namespace cepgen::survival {
         if (variables_.empty())
           variables_ = {steer<std::string>("variable")};
       if (variables_.size() != D)
-        throw CG_FATAL("SurvivalFactor:grid")
-            << D << "D grid requires " << D << " event variable(s), " << variables_.size() << " given: {"
-            << utils::merge(variables_, ", ") << "}.";
+        throw CG_FATAL("Grid") << D << "D grid requires " << D << " event variable(s), " << variables_.size()
+                               << " given: {" << utils::merge(variables_, ", ") << "}.";
       readGrid();
       limits_ = grid_.boundaries();
       if (const auto& fallback = steer<ParametersList>("fallback"); fallback.hasName())
         fallback_ = SurvivalFactorFactory::get().build(fallback);
-      CG_DEBUG("SurvivalFactor:grid").log([&](auto& log) {
+      CG_DEBUG("Grid").log([&](auto& log) {
         log << D << "D survival factors grid loaded from '" << path_ << "':";
         for (size_t i = 0; i < D; ++i)
           log << "\n\t" << variables_[i] << " in " << limits_[i];
@@ -85,7 +84,6 @@ namespace cepgen::survival {
     }
 
     double operator()(const Event& event) const override {
-      checkEnergy(event);
       std::vector<double> coord(D);
       bool in_range = true;
       for (size_t i = 0; i < D; ++i) {
@@ -111,7 +109,7 @@ namespace cepgen::survival {
     void readGrid() {
       std::ifstream file(path_);
       if (!file.is_open())
-        throw CG_FATAL("SurvivalFactor:grid") << "Failed to open survival factors grid file '" << path_ << "'.";
+        throw CG_FATAL("Grid:readGrid") << "Failed to open survival factors grid file '" << path_ << "'.";
       std::string line;
       size_t num_points = 0;
       while (std::getline(file, line)) {
@@ -136,18 +134,18 @@ namespace cepgen::survival {
         ++num_points;
       }
       if (num_points < (1ul << D))
-        throw CG_FATAL("SurvivalFactor:grid") << "At least " << (1ul << D) << " points are required in " << D
-                                              << "D grid file '" << path_ << "', " << num_points << " found.";
+        throw CG_FATAL("Grid:readGrid") << "At least " << (1ul << D) << " points are required in " << D
+                                        << "D grid file '" << path_ << "', " << num_points << " found.";
       grid_.initialise();
     }
-    void checkEnergy(const Event& event) const {
+    void initialise(const Event& event) override {
       if (energy_checked_)
         return;
       if (const auto it = metadata_.find("sqrtS"); it != metadata_.end()) {
         const auto grid_sqrt_s = std::stod(it->second), sqrt_s = event.cmEnergy();
         if (std::fabs(sqrt_s / grid_sqrt_s - 1.) > steer<double>("energyTolerance"))
-          throw CG_FATAL("SurvivalFactor:grid") << "Grid '" << path_ << "' was computed for sqrt(s) = " << grid_sqrt_s
-                                                << " GeV, but the beams have sqrt(s) = " << sqrt_s << " GeV.";
+          throw CG_FATAL("Grid:initialise") << "Grid '" << path_ << "' was computed for sqrt(s) = " << grid_sqrt_s
+                                            << " GeV, but the beams have sqrt(s) = " << sqrt_s << " GeV.";
       }
       energy_checked_ = true;
     }
@@ -160,7 +158,7 @@ namespace cepgen::survival {
     std::array<Limits, D> limits_;
     std::map<std::string, std::string> metadata_;
     std::unique_ptr<SurvivalFactor> fallback_;
-    mutable bool energy_checked_{false};
+    bool energy_checked_{false};
   };
 
   // dimensionalities of interest (each requires the corresponding GridHandler<D, 1> instantiation)
