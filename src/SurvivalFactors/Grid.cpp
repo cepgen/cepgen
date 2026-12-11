@@ -139,15 +139,14 @@ namespace cepgen::survival {
       grid_.initialise();
     }
     void initialise(const Event& event) override {
-      if (energy_checked_)
-        return;
       if (const auto it = metadata_.find("sqrtS"); it != metadata_.end()) {
         const auto grid_sqrt_s = std::stod(it->second), sqrt_s = event.cmEnergy();
         if (std::fabs(sqrt_s / grid_sqrt_s - 1.) > steer<double>("energyTolerance"))
           throw CG_FATAL("Grid:initialise") << "Grid '" << path_ << "' was computed for sqrt(s) = " << grid_sqrt_s
                                             << " GeV, but the beams have sqrt(s) = " << sqrt_s << " GeV.";
       }
-      energy_checked_ = true;
+      if (fallback_)  // wrapped modelling also needs the template event (e.g. beams-dependent gammaUPC fluxes)
+        fallback_->initialise(event);
     }
 
     GridHandler<D, 1> grid_;
@@ -158,7 +157,6 @@ namespace cepgen::survival {
     std::array<Limits, D> limits_;
     std::map<std::string, std::string> metadata_;
     std::unique_ptr<SurvivalFactor> fallback_;
-    bool energy_checked_{false};
   };
 
   // dimensionalities of interest (each requires the corresponding GridHandler<D, 1> instantiation)
