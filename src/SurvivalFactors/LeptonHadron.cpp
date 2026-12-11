@@ -42,13 +42,18 @@ namespace cepgen::survival {
   /// \note Standard dipole F(q^2) = (1+q^2/Lambda^2)^-2 -> A known in closed form:
   ///   A = xi K_1(xi b) - mu K_1(mu b) - (Lambda^2 b/2) K_0(mu b),  mu^2 = Lambda^2 + xi^2,
   /// Parseval's theorem -> total = int d^2b N = 2 pi int dk k^3 F^2(k^2+xi^2)/(k^2+xi^2)^2.
+  /// \note If steered, q_T dependence -> hard sphere applied on the photon field amplitude instead of its flux:
+  ///   At(xi,q_T) = q_T F(q_T^2+xi^2)/(q_T^2+xi^2) = int db b J_1(q_T b) A(xi,b),
+  ///   S^2(xi,q_T) = [1 - int_{b<R} db b J_1(q_T b) A(xi,b) / At(xi,q_T)]^2.
+  ///  Flux-weighted average over q_T = q_T-integrated S^2(xi) above (S^2 > 1 is possible locally).
   class LeptonHadron final : public SurvivalFactor {
   public:
     explicit LeptonHadron(const ParametersList& params)
         : SurvivalFactor(params),
           integrator_(IntegratorFactory::get().build(steer<ParametersList>("integrator"))),
           radius_(steer<double>("radius") / constants::GEVM1_TO_M),
-          lambda2_(steer<double>("lambda2")) {
+          lambda2_(steer<double>("lambda2")),
+          kt_dependent_(steer<bool>("ktDependent")) {
       if (!integrator_->oneDimensional())
         throw CG_ERROR("LeptonHadron") << "Integrator '" << integrator_->name() << "' is not one-dimensional.";
     }
@@ -58,6 +63,8 @@ namespace cepgen::survival {
       desc.setDescription("Lepton-proton hard-sphere photon flux survival factor");
       desc.add("integrator", IntegratorFactory::get().describeParameters("gsl", ParametersList().set<int>("nodes", 48)))
           .setDescription("one-dimensional integrator for the photon flux integrals");
+      desc.add("ktDependent", false)
+          .setDescription("dependence on the hadron photon transverse momentum (outgoing hadron pT)?");
       desc.add("radius", HeavyIon::proton().radius()).setDescription("proton hard-sphere radius, in m");
       desc.add("lambda2", 0.71).setDescription("proton dipole form factor scale, in GeV^2");
       return desc;
@@ -98,6 +105,11 @@ namespace cepgen::survival {
       if (q_hadron <= 0.)
         return 0.;
       const auto xi = q_hadron * hadron_mass_ / hadron_light_cone_;  // omega/gamma = x * M
+      if (kt_dependent_) {
+        const auto& out_hadron =
+            event.oneWithRole(mode_ == Mode::he ? Particle::Role::OutgoingBeam1 : Particle::Role::OutgoingBeam2);
+        return amplitudeRatio(xi, std::max(out_hadron.momentum().pt(), 1.e-8));
+      }
       return std::clamp(1. - innerFlux(xi) / totalFlux(xi), 0., 1.);
     }
 
@@ -114,6 +126,19 @@ namespace cepgen::survival {
                  },
                  Limits{0., radius_});
     }
+    /// \f$S^2(xi,q_T)\f$, from the hard sphere applied on the photon field amplitude
+    double amplitudeRatio(double xi, double qt) const {
+      const auto mu = std::sqrt(lambda2_ + xi * xi), q2 = qt * qt + xi * xi;
+      const auto inner = integrator_->integrate(
+          [&](double b) {
+            const auto amp = xi * gsl_sf_bessel_K1(xi * b) - mu * gsl_sf_bessel_K1(mu * b) -
+                             0.5 * lambda2_ * b * gsl_sf_bessel_K0(mu * b);
+            return b * gsl_sf_bessel_J1(qt * b) * amp;
+          },
+          Limits{0., radius_});
+      const auto amplitude = qt / (q2 * std::pow(1. + q2 / lambda2_, 2));
+      return std::pow(1. - inner / amplitude, 2);
+    }
     /// \f$\int {\rm d}^2b A^2(xi,b)\f$, integrated in \f$\log{k}\f$
     double totalFlux(double xi) const {
       return 2. * M_PI *
@@ -128,6 +153,7 @@ namespace cepgen::survival {
     const std::unique_ptr<Integrator> integrator_;                  ///< 1D integrator
     const double radius_;                                           ///< hard-sphere radius, in GeV^-1
     const double lambda2_;                                          ///< dipole form factor scale, in GeV^2
+    const bool kt_dependent_;                                       ///< dependence on the hadron photon q_T?
     enum struct Mode { invalid, eh, he, ee } mode_{Mode::invalid};  ///< event topology
     double hadron_mass_{0.};                                        ///< hadron beam mass, in GeV
     double hadron_light_cone_{0.};  ///< hadron beam light cone momentum (P+ or P-), in GeV
