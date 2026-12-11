@@ -42,6 +42,8 @@ namespace cepgen {
       return desc;
     }
 
+    /// Initialise the survival factor modelling with a template event
+    virtual void initialise(const Event&) {}
     /// Compute the survival factor for a given event
     /// \return A value in [0, 1] (values outside this range are not prevented, but will be warned about once)
     virtual double operator()(const Event&) const = 0;
