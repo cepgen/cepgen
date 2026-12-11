@@ -35,7 +35,7 @@ namespace cepgen::survival {
     explicit Functional(const ParametersList& params)
         : SurvivalFactor(params), variables_(steer<std::vector<std::string> >("variables")) {
       if (variables_.empty())
-        throw CG_FATAL("SurvivalFactor:functional") << "At least one event variable must be specified.";
+        throw CG_ERROR("SurvivalFactor:functional") << "At least one event variable must be specified.";
       functional_ = FunctionalFactory::get().build(
           steer<std::string>("functionalEngine"),
           utils::Functional::fromExpression(steer<std::string>("expression"), variables_));

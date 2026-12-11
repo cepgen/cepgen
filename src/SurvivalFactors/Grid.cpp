@@ -54,7 +54,7 @@ namespace cepgen::survival {
         if (variables_.empty())
           variables_ = {steer<std::string>("variable")};
       if (variables_.size() != D)
-        throw CG_FATAL("Grid") << D << "D grid requires " << D << " event variable(s), " << variables_.size()
+        throw CG_ERROR("Grid") << D << "D grid requires " << D << " event variable(s), " << variables_.size()
                                << " given: {" << utils::merge(variables_, ", ") << "}.";
       readGrid();
       limits_ = grid_.boundaries();
@@ -109,7 +109,7 @@ namespace cepgen::survival {
     void readGrid() {
       std::ifstream file(path_);
       if (!file.is_open())
-        throw CG_FATAL("Grid:readGrid") << "Failed to open survival factors grid file '" << path_ << "'.";
+        throw CG_ERROR("Grid:readGrid") << "Failed to open survival factors grid file '" << path_ << "'.";
       std::string line;
       size_t num_points = 0;
       while (std::getline(file, line)) {
@@ -134,7 +134,7 @@ namespace cepgen::survival {
         ++num_points;
       }
       if (num_points < (1ul << D))
-        throw CG_FATAL("Grid:readGrid") << "At least " << (1ul << D) << " points are required in " << D
+        throw CG_ERROR("Grid:readGrid") << "At least " << (1ul << D) << " points are required in " << D
                                         << "D grid file '" << path_ << "', " << num_points << " found.";
       grid_.initialise();
     }
@@ -142,7 +142,7 @@ namespace cepgen::survival {
       if (const auto it = metadata_.find("sqrtS"); it != metadata_.end()) {
         const auto grid_sqrt_s = std::stod(it->second), sqrt_s = event.cmEnergy();
         if (std::fabs(sqrt_s / grid_sqrt_s - 1.) > steer<double>("energyTolerance"))
-          throw CG_FATAL("Grid:initialise") << "Grid '" << path_ << "' was computed for sqrt(s) = " << grid_sqrt_s
+          throw CG_ERROR("Grid:initialise") << "Grid '" << path_ << "' was computed for sqrt(s) = " << grid_sqrt_s
                                             << " GeV, but the beams have sqrt(s) = " << sqrt_s << " GeV.";
       }
       if (fallback_)  // wrapped modelling also needs the template event (e.g. beams-dependent gammaUPC fluxes)
