@@ -16,7 +16,6 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include <gsl/gsl_integration.h>
 #include <gsl/gsl_sf_bessel.h>
 
 #include <algorithm>
@@ -25,6 +24,8 @@
 
 #include "CepGen/Core/Exception.h"
 #include "CepGen/Event/Event.h"
+#include "CepGen/Integration/Integrator.h"
+#include "CepGen/Modules/IntegratorFactory.h"
 #include "CepGen/Modules/SurvivalFactorFactory.h"
 #include "CepGen/Physics/Constants.h"
 #include "CepGen/Physics/HeavyIon.h"
@@ -46,16 +47,24 @@ namespace cepgen::survival {
   public:
     explicit LeptonHadron(const ParametersList& params)
         : SurvivalFactor(params),
+          integrator_(IntegratorFactory::get().build(steer<ParametersList>("integrator"))),
           radius_(steer<double>("radius") / constants::GEVM1_TO_M),
-          lambda2_(steer<double>("lambda2")) {}
+          lambda2_(steer<double>("lambda2")) {
+      if (!integrator_->oneDimensional())
+        throw CG_ERROR("LeptonHadron") << "Integrator '" << integrator_->name() << "' is not one-dimensional.";
+    }
 
     static ParametersDescription description() {
       auto desc = SurvivalFactor::description();
       desc.setDescription("Lepton-proton hard-sphere photon flux survival factor");
+      desc.add("integrator", IntegratorFactory::get().describeParameters("gsl", ParametersList().set<int>("nodes", 48)))
+          .setDescription("one-dimensional integrator for the photon flux integrals");
       desc.add("radius", HeavyIon::proton().radius()).setDescription("proton hard-sphere radius, in m");
       desc.add("lambda2", 0.71).setDescription("proton dipole form factor scale, in GeV^2");
       return desc;
     }
+
+    bool singleThreaded() const override { return integrator_->singleThreaded(); }
 
     void initialise(const Event& event) override {
       const auto is_lepton = [](int pdg) { return pdg == PDG::electron || pdg == PDG::muon || pdg == PDG::tau; };
@@ -94,48 +103,32 @@ namespace cepgen::survival {
     }
 
   private:
-    /// Composite 8-point Gauss-Legendre integration of f over [a, b] with num_panels panels
-    template <typename F>
-    static double integrate(const F& f, double a, double b, size_t num_panels) {
-      static const std::unique_ptr<gsl_integration_fixed_workspace, void (*)(gsl_integration_fixed_workspace*)> rule(
-          gsl_integration_fixed_alloc(gsl_integration_fixed_legendre, 8, 0., 1., 0., 0.), gsl_integration_fixed_free);
-      const auto *x = gsl_integration_fixed_nodes(rule.get()), *w = gsl_integration_fixed_weights(rule.get());
-      const auto h = (b - a) / num_panels;
-      double sum = 0.;
-      for (size_t ip = 0; ip < num_panels; ++ip)
-        for (size_t i = 0; i < 8; ++i)
-          sum += w[i] * h * f(a + (ip + x[i]) * h);
-      return sum;
-    }
     /// int_{b<R} d^2b A^2(xi,b)
     double innerFlux(double xi) const {
       const auto mu = std::sqrt(lambda2_ + xi * xi);
       return 2. * M_PI *
-             integrate(
+             integrator_->integrate(
                  [&](double b) {
                    const auto amp = xi * gsl_sf_bessel_K1(xi * b) - mu * gsl_sf_bessel_K1(mu * b) -
                                     0.5 * lambda2_ * b * gsl_sf_bessel_K0(mu * b);
                    return b * amp * amp;
                  },
-                 0.,
-                 radius_,
-                 4);
+                 Limits{0., radius_});
     }
     /// int d^2b A^2(xi,b), integrated in log(k)
     double totalFlux(double xi) const {
       return 2. * M_PI *
-             integrate(
+             integrator_->integrate(
                  [&](double log_k) {
                    const auto k2 = std::exp(2. * log_k), q2 = k2 + xi * xi, f = 1. / std::pow(1. + q2 / lambda2_, 2);
                    return k2 * k2 * f * f / (q2 * q2);
                  },
-                 std::log(1.e-3 * xi),
-                 std::log(1.e3 * std::sqrt(lambda2_)),
-                 8);
+                 Limits{std::log(1.e-3 * xi), std::log(1.e3 * std::sqrt(lambda2_))});
     }
 
-    const double radius_;   ///< hard-sphere radius, in GeV^-1
-    const double lambda2_;  ///< dipole form factor scale, in GeV^2
+    const std::unique_ptr<Integrator> integrator_;  ///< 1D integrator (e.g. GSL)
+    const double radius_;                           ///< hard-sphere radius, in GeV^-1
+    const double lambda2_;                          ///< dipole form factor scale, in GeV^2
     enum struct Mode { invalid, eh, he, ee } mode_{Mode::invalid};
     double hadron_mass_{0.};        ///< hadron beam mass, in GeV
     double hadron_light_cone_{0.};  ///< hadron beam light cone momentum (P+ or P-), in GeV
