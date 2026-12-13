@@ -102,6 +102,7 @@ namespace cepgen {
     using PartonSampler::PartonSampler;
 
     bool ktFactorised() const override { return true; }
+    bool elastic() const override;  ///< Is the sampler diffractive mass-dependent?
     std::vector<IntegrationVariable> integrationVariables(const cuts::Initial&) override;
     Momentum partonMomentum() const override;
     double weight(double x, double mx2) const override;

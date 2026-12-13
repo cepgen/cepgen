@@ -1,6 +1,6 @@
 /*
  *  CepGen: a central exclusive processes event generator
- *  Copyright (C) 2023-2025  Laurent Forthomme
+ *  Copyright (C) 2023-2026  Laurent Forthomme
  *
  *  This program is free software: you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -32,6 +32,9 @@ namespace cepgen {
     virtual double fluxQ2(double x, double kt2, double q2) const;
     /// Compute the kt-dependent flux for this x value and remnant mass
     virtual double fluxMX2(double x, double kt2, double mf2) const;
+    /// Is this (fragmenting) flux differential in the remnant squared mass, to be integrated by the process?
+    /// \note Fluxes already integrated over the remnant states (e.g. TMDs) should return false
+    virtual bool mxIntegrated() const { return false; }
 
     bool ktFactorised() const final { return true; }
 

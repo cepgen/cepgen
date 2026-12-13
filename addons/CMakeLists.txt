@@ -25,6 +25,7 @@ cepgen_add_addon(ROOTWrapper)
 cepgen_add_addon(SciplotWrapper)
 cepgen_add_addon(SherpaWrapper)
 cepgen_add_addon(TauolaWrapper)
+cepgen_add_addon(TMDlibWrapper)
 cepgen_add_addon(TopdrawerWrapper)
 
 cepgen_add_addon(Functionals)
