@@ -70,6 +70,12 @@ short ParticleProperties::integerCharge() const {
   return charges.at(0);
 }
 
+ParticleProperties& ParticleProperties::operator=(const ParticleProperties& oth) {
+  if (this != &oth)
+    setParameters(oth.parameters());  // members are bound by reference: never copy the steering maps
+  return *this;
+}
+
 ParametersDescription ParticleProperties::description() {
   auto desc = ParametersDescription();
   desc.addAs<pdgid_t>("pdgid"s, 0).setDescription("PDG unique identifier");
