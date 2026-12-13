@@ -24,20 +24,20 @@
 #include "CepGen/Physics/PDG.h"
 #include "CepGen/Utils/Math.h"
 #include "CepGen/Utils/RandomGenerator.h"
-#include "PPtoPair.h"
+#include "PhotonPhoton2Pair.h"
 
 using namespace cepgen;
 
 /// \brief Compute the matrix element for a CE \f$\gamma\gamma\rightarrow ZZ\f$ process using \f$k_{\rm T}\f$-factorization approach
-class PPtoZZ final : public proc::PPtoPair {
+class PhotonPhoton2ZZ final : public proc::PhotonPhoton2Pair {
 public:
-  explicit PPtoZZ(const ParametersList& params)
-      : PPtoPair(params, PolarisationState{polarisationParameters(params)}, {PDG::Z, PDG::Z}) {}
+  explicit PhotonPhoton2ZZ(const ParametersList& params)
+      : PhotonPhoton2Pair(params, PolarisationState{polarisationParameters(params)}, {PDG::Z, PDG::Z}) {}
 
-  proc::ProcessPtr clone() const override { return std::make_unique<PPtoZZ>(parameters()); }
+  proc::ProcessPtr clone() const override { return std::make_unique<PhotonPhoton2ZZ>(parameters()); }
 
   static ParametersDescription description() {
-    auto desc = PPtoPair::description();
+    auto desc = PhotonPhoton2Pair::description();
     desc.setDescription("γγ → ZZ (anomalous couplings only)");
     desc.addAs<int, pdgid_t>("pair", PDG::Z).setDescription("type of central particles emitted");
     desc.add("ktFactorised", true);
@@ -53,34 +53,34 @@ public:
 private:
   void prepareFactorisedPhaseSpace() override {
     if (method_ == Mode::offShell) {
-      CG_WARNING("PPtoZZ:ME") << "Method 1 (off-shell by Nachtmann et al.) is now referred to as method 2. "
-                              << "Please update your steering.";
+      CG_WARNING("PhotonPhoton2ZZ:ME") << "Method 1 (off-shell by Nachtmann et al.) is now referred to as method 2. "
+                                       << "Please update your steering.";
       method_ = Mode::helicity;
     }
-    PPtoPair::prepareFactorisedPhaseSpace();
+    PhotonPhoton2Pair::prepareFactorisedPhaseSpace();
     if (method_ == Mode::helicity) {  // invalid steering fails at initialisation
       if (!amplitudes_->hasAAZZ())
-        throw CG_FATAL("PPtoZZ:prepare") << "Invalid EFT extension enabled for γγ → ZZ (AAZZ). Model '"
-                                         << amplitudes_->name()
-                                         << "' does not have a registered AAZZ vertex in its specifications.";
-      CG_INFO("PPtoZZ:prepare") << "Helicity amplitudes (model: " << amplitudes_->name()
-                                << ") initialised. Parameters: " << amplitudes_->parameters() << ".";
+        throw CG_FATAL("PhotonPhoton2ZZ:prepare")
+            << "Invalid EFT extension enabled for γγ → ZZ (AAZZ). Model '" << amplitudes_->name()
+            << "' does not have a registered AAZZ vertex in its specifications.";
+      CG_INFO("PhotonPhoton2ZZ:prepare") << "Helicity amplitudes (model: " << amplitudes_->name()
+                                         << ") initialised. Parameters: " << amplitudes_->parameters() << ".";
     }
-    CG_DEBUG("PPtoZZ:prepare") << "matrix element computation method: " << static_cast<int>(method_) << ", "
-                               << "polarisation states: Z1=" << polarisation_state_.polarisations().first
-                               << ", Z2=" << polarisation_state_.polarisations().second << ".";
+    CG_DEBUG("PhotonPhoton2ZZ:prepare") << "matrix element computation method: " << static_cast<int>(method_) << ", "
+                                        << "polarisation states: Z1=" << polarisation_state_.polarisations().first
+                                        << ", Z2=" << polarisation_state_.polarisations().second << ".";
   }
   double computeFactorisedMatrixElement() override {
-    CG_DEBUG_LOOP("PPtoZZ:ME") << "matrix element mode: " << static_cast<int>(method_) << ".";
+    CG_DEBUG_LOOP("PhotonPhoton2ZZ:ME") << "matrix element mode: " << static_cast<int>(method_) << ".";
     switch (method_) {
       case Mode::helicity:
         return helicityME();
       default:
-        throw CG_FATAL("PPtoZZ:ME") << "Invalid ME calculation method (" << static_cast<int>(method_) << ")!";
+        throw CG_FATAL("PhotonPhoton2ZZ:ME") << "Invalid ME calculation method (" << static_cast<int>(method_) << ")!";
     }
   }
   /// \note Amplitudes already include e-m and combinatorial factor of the two identical Z fields in vertex.
   ///  Central phase space spans labellings of the two final-state bosons -> 1/2 symmetry factor.
   double helicityPrefactor(double, double) const override { return 0.5; }
 };
-REGISTER_PROCESS("pptozz", PPtoZZ);
+REGISTER_PROCESS("pptozz", PhotonPhoton2ZZ);
