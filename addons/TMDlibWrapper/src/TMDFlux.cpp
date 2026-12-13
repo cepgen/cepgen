@@ -30,7 +30,8 @@ using namespace std::string_literals;
 
 class TMDFlux final : public KTFlux {
 public:
-  explicit TMDFlux(const ParametersList& params) : KTFlux(params), parton_pdgid_(steer<int>("partonPdgId")) {
+  explicit TMDFlux(const ParametersList& params)
+      : KTFlux(params), parton_pdgid_(steer<int>("partonPdgId")), quiet_(steer<bool>("quiet")) {
     tmd_.setVerbosity(steer<int>("verbosity"));
     if (const auto set = steer<std::string>("set"); !set.empty())
       if (const auto replica = steer<int>("replica"); replica >= 0)
@@ -39,6 +40,12 @@ public:
         tmd_.TMDinit(set);
     else
       throw CG_ERROR("TMDFlux") << "Failed to retrieve a set name.";
+    if (quiet_) {
+      std::string buf;
+      utils::StreamCollector sc(buf);
+      init();
+    } else
+      init();
   }
 
   static ParametersDescription description() {
@@ -48,6 +55,8 @@ public:
     desc.add("verbosity", 99).setDescription("TMDlib evaluator verbosity");
     desc.add("replica", -1).setDescription("dataset replica");
     desc.addAs<int, pdgid_t>("partonPdgId", PDG::photon);
+    desc.add("quiet", true)
+        .setDescription("silence the TMDlib output (redirects the process-wide stdout/stderr at each call)");
     return desc;
   }
 
@@ -75,6 +84,12 @@ public:
                   values_map[5],  // bottom
                   values_map[PDG::gluon],
                   values_map[PDG::photon]);
+    if (quiet_) {
+      std::string buf;
+      utils::StreamCollector sc(buf);
+      evaluate();
+    } else
+      evaluate();
     }
     if (values_map.count(parton_pdgid_) == 0)
       throw CG_ERROR("TMDFlux:fluxQ2") << "Parton id=" << static_cast<PDG::Id>(parton_pdgid_)
@@ -85,5 +100,6 @@ public:
 private:
   mutable TMDlib::TMD tmd_;
   const int parton_pdgid_;
+  const bool quiet_;
 };
 REGISTER_KT_FLUX("tmd", 50, TMDFlux);
