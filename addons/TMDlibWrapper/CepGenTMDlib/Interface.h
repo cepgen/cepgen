@@ -20,6 +20,7 @@
 #define CepGenTMDlib_Interface_h
 
 #include <CepGen/Core/SteeredObject.h>
+#include <CepGen/Utils/StreamCollector.h>
 #include <tmdlib/TMDlib.h>
 
 #include <string>
@@ -33,8 +34,15 @@ namespace cepgen::tmdlib {
     static ParametersDescription description();
 
     /// Run a TMDlib call, optionally silencing its output
+    /// \note Defined in the header, as it is instantiated with the callers' (local) lambda types
     template <typename F>
-    auto call(F&& function) const -> decltype(function());
+    auto call(F&& function) const -> decltype(function()) {
+      if (!quiet_)
+        return function();
+      std::string buffer;
+      utils::StreamCollector collector(buffer);
+      return function();
+    }
 
     TMDlib::TMD& tmd() const;  ///< TMDlib evaluator
 

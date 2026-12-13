@@ -17,7 +17,6 @@
  */
 
 #include <CepGen/Core/Exception.h>
-#include <CepGen/Utils/StreamCollector.h>
 
 #include "CepGenTMDlib/Interface.h"
 
@@ -47,13 +46,4 @@ ParametersDescription Interface::description() {
   return desc;
 }
 
-template <typename F>
-auto Interface::call(F&& function) const -> decltype(function()) {
-  if (!quiet_)
-    return function();
-  std::string buffer;
-  utils::StreamCollector collector(buffer);
-  return function();
-}
-
-TMDlib::TMD& Interface::tmd() const { return tmd_; };
+TMDlib::TMD& Interface::tmd() const { return tmd_; }
