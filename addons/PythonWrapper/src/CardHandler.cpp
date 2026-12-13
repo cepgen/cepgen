@@ -154,8 +154,11 @@ namespace cepgen::python {
         auto props = parts.get<ParametersList>(k);
         if (props.has<int>("pdgid"))
           props.set<pdgid_t>("pdgid", props.get<int>("pdgid"));
-        const ParticleProperties part(props);
-        if (part.mass <= 0. && part.width <= 0.)  // skip aliases
+        ParticleProperties part(props);
+        if (PDG::get().has(part.pdgid)) {  // existing particle: only override the properties steered in the card
+          part = PDG::get()(part.pdgid);
+          part.setParameters(props);
+        } else if (part.mass <= 0. && part.width <= 0.)  // skip aliases
           continue;
         if (!PDG::get().has(part.pdgid) || PDG::get()(part.pdgid) != part) {
           CG_INFO("python:CardHandler:particles") << "Adding a new particle with PDG id=" << part.pdgid
