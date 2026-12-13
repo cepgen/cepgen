@@ -110,7 +110,15 @@ std::unique_ptr<PartonFlux> KTPartonSampler::buildFlux(const ParametersList& par
   return KTFluxFactory::get().build(params);
 }
 
-void KTPartonSampler::fluxInitialised() { kt_flux_ = &flux<KTFlux>(); }
+void KTPartonSampler::fluxInitialised() {
+  kt_flux_ = &flux<KTFlux>();
+  if (!elastic_beam_ && kt_flux_->mxIntegrated())
+    CG_DEBUG("KTPartonSampler:fluxInitialised")
+        << sideLabel() << " kt-factorised flux '" << kt_flux_->name()
+        << "' is integrated over the remnant mass; the latter is not integrated by the process.";
+}
+
+bool KTPartonSampler::elastic() const { return elastic_beam_ || (kt_flux_ && kt_flux_->mxIntegrated()); }
 
 std::vector<IntegrationVariable> KTPartonSampler::integrationVariables(const cuts::Initial& cuts) {
   std::vector<IntegrationVariable> vars;
@@ -178,11 +186,7 @@ std::unique_ptr<PartonFlux> CollinearPartonSampler::buildFlux(const ParametersLi
 void CollinearPartonSampler::fluxInitialised() {
   if (elastic_beam_)
     return;
-  if (flux<CollinearFlux>().differentialInRemnantMass())
-    CG_DEBUG("CollinearPartonSampler:fluxInitialised")
-        << sideLabel() << " collinear flux '" << flux<CollinearFlux>().name()
-        << "' will be evaluated differentially in the remnant mass.";
-  else {
+  if (flux<CollinearFlux>().mxIntegrated()) {
     if (!flux<CollinearFlux>().fragmenting())
       CG_WARNING("CollinearPartonSampler:fluxInitialised")
           << sideLabel() << " beam is dissociative, but its collinear flux '" << flux<CollinearFlux>().name()
@@ -190,7 +194,10 @@ void CollinearPartonSampler::fluxInitialised() {
     CG_DEBUG("CollinearPartonSampler:fluxInitialised")
         << sideLabel() << " collinear flux '" << flux<CollinearFlux>().name()
         << "' is integrated over the remnant mass; the latter is not integrated by the process.";
-  }
+  } else
+    CG_DEBUG("CollinearPartonSampler:fluxInitialised")
+        << sideLabel() << " collinear flux '" << flux<CollinearFlux>().name()
+        << "' will be evaluated differentially in the remnant mass.";
 }
 
 std::vector<IntegrationVariable> CollinearPartonSampler::integrationVariables(const cuts::Initial& cuts) {
@@ -210,9 +217,7 @@ Momentum CollinearPartonSampler::partonMomentum() const {
   return Momentum::fromPtYPhiM(0., 0., 0., std::sqrt(t_));
 }
 
-bool CollinearPartonSampler::elastic() const {
-  return elastic_beam_ || !flux<CollinearFlux>().differentialInRemnantMass();
-}
+bool CollinearPartonSampler::elastic() const { return elastic_beam_ || flux<CollinearFlux>().mxIntegrated(); }
 
 double CollinearPartonSampler::weight(double x, double mx2) const {
   if (elastic())  // elastic emission, or flux already integrated over remnant mass

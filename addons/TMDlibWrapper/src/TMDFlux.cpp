@@ -1,6 +1,6 @@
 /*
  *  CepGen: a central exclusive processes event generator
- *  Copyright (C) 2024-2025  Laurent Forthomme
+ *  Copyright (C) 2024-2026  Laurent Forthomme
  *
  *  This program is free software: you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -52,6 +52,8 @@ public:
   }
 
   bool fragmenting() const override { return true; }
+  bool mxIntegrated() const override { return true; }    ///< TMDs integrated over remnant states
+  bool singleThreaded() const override { return true; }  ///< TMDlib holds internal state
   double mass2() const override { return mp2_; }
   spdgid_t partonPdgId() const override { return parton_pdgid_; }
 

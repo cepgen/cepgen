@@ -75,7 +75,7 @@ public:
     return alpha_over_pi_ * ((1. - x) * (1. - q2min / q2) * form_factors.FE + 0.5 * x * x * form_factors.FM);
   }
 
-  bool differentialInRemnantMass() const override { return sf_ != nullptr; }
+  bool mxIntegrated() const override { return sf_ == nullptr; }
 
   double fluxQ2MX2(double x, double q2, double mx2) const override {
     if (!x_range_.contains(x, true))
