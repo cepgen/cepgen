@@ -7,7 +7,7 @@ from OutputModules.text_cfi import text as _text_output  # ASCII histograms
 
 process = kt.process.clone('pptoff',
     processParameters = cepgen.Parameters(
-        mode = cepgen.ProcessMode.InelasticElastic,
+        mode = cepgen.ProcessMode.InelasticInelastic,
         pair = PDG.muon,
     ),
     inKinematics = cepgen.Parameters(
@@ -26,7 +26,6 @@ process = kt.process.clone('pptoff',
 #--- events generation
 generator.numEvents = 10000
 text = _text_output.clone(
-    #variables = ['nev', 'm(4)', 'tgen'],
     histVariables={
         'm(4)': cepgen.Parameters(xbins=[float(bin) for bin in range(0, 250, 10)]),
         'm(ob1)': cepgen.Parameters(xrange=(0., 250.), nbins=10, log=True),
