@@ -18,6 +18,8 @@
 
 #include <tmdlib/TMDlib.h>
 
+#include <cmath>
+
 #include "CepGen/Core/Exception.h"
 #include "CepGen/Modules/PartonFluxFactory.h"
 #include "CepGen/PartonFluxes/KTFlux.h"
@@ -32,14 +34,27 @@ class TMDFlux final : public KTFlux {
 public:
   explicit TMDFlux(const ParametersList& params)
       : KTFlux(params), parton_pdgid_(steer<int>("partonPdgId")), quiet_(steer<bool>("quiet")) {
+    switch (parton_pdgid_) {  // fail early on unsupported partons
+      case PDG::down:
+      case PDG::up:
+      case 4:  // charm
+      case 5:  // bottom
+      case PDG::gluon:
+      case PDG::photon:
+        break;
+      default:
+        throw CG_FATAL("TMDFlux") << "Parton id=" << parton_pdgid_ << " is not handled by this TMD evaluator.";
+    }
+    const auto set = steer<std::string>("set");
+    if (set.empty())
+      throw CG_FATAL("TMDFlux") << "Failed to retrieve a set name.";
     tmd_.setVerbosity(steer<int>("verbosity"));
-    if (const auto set = steer<std::string>("set"); !set.empty())
+    const auto init = [this, &set] {
       if (const auto replica = steer<int>("replica"); replica >= 0)
         tmd_.TMDinit(set, replica);
       else
         tmd_.TMDinit(set);
-    else
-      throw CG_ERROR("TMDFlux") << "Failed to retrieve a set name.";
+    };
     if (quiet_) {
       std::string buf;
       utils::StreamCollector sc(buf);
@@ -54,9 +69,10 @@ public:
     desc.add("set", "PB-NLO+QED-HERAI+II-set2"s).setDescription("dataset name");
     desc.add("verbosity", 99).setDescription("TMDlib evaluator verbosity");
     desc.add("replica", -1).setDescription("dataset replica");
-    desc.addAs<int, pdgid_t>("partonPdgId", PDG::photon);
     desc.add("quiet", true)
         .setDescription("silence the TMDlib output (redirects the process-wide stdout/stderr at each call)");
+    desc.addAs<int, pdgid_t>("partonPdgId", PDG::photon)
+        .setDescription("parton PDG id (1/2: valence d/u, 4: charm, 5: bottom, 21: gluon, 22: photon)");
     return desc;
   }
 
@@ -67,34 +83,45 @@ public:
   spdgid_t partonPdgId() const override { return parton_pdgid_; }
 
   double fluxQ2(double x, double kt2, double q2) const override {
-    if (!utils::positive(x))
+    if (!x_range_.contains(x, true) || !utils::positive(kt2) || !utils::positive(q2))
       return 0.;
-    std::unordered_map<int, double> values_map;
-    {
-      std::string buf;
-      auto sc = utils::StreamCollector(buf);
+    // output ordering of the TMDlib "uval, dval, sea, charm, bottom, gluon, photon" TMDpdf overload
+    double uval{0.}, dval{0.}, sea{0.}, charm{0.}, bottom{0.}, gluon{0.}, photon{0.};
+    const auto evaluate = [&] {
       tmd_.TMDpdf(x,
                   0.,  // xbar
                   std::sqrt(kt2),
                   std::sqrt(q2),  // evolution scale mu
-                  values_map[PDG::up],
-                  values_map[PDG::down],
-                  values_map[4],  // sea
-                  values_map[3],  // charm
-                  values_map[5],  // bottom
-                  values_map[PDG::gluon],
-                  values_map[PDG::photon]);
+                  uval,
+                  dval,
+                  sea,
+                  charm,
+                  bottom,
+                  gluon,
+                  photon);
+    };
     if (quiet_) {
       std::string buf;
       utils::StreamCollector sc(buf);
       evaluate();
     } else
       evaluate();
+    switch (parton_pdgid_) {
+      case PDG::down:
+        return dval;
+      case PDG::up:
+        return uval;
+      case 4:
+        return charm;
+      case 5:
+        return bottom;
+      case PDG::gluon:
+        return gluon;
+      case PDG::photon:
+        return photon;
+      default:
+        return 0.;  // unreachable: parton id validated at construction
     }
-    if (values_map.count(parton_pdgid_) == 0)
-      throw CG_ERROR("TMDFlux:fluxQ2") << "Parton id=" << static_cast<PDG::Id>(parton_pdgid_)
-                                       << " is not handled by this TMD evaluator.";
-    return values_map.at(parton_pdgid_);
   }
 
 private:
