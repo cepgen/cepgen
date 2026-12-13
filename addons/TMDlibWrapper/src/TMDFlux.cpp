@@ -16,69 +16,41 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include <tmdlib/TMDlib.h>
+#include <CepGen/Core/Exception.h>
+#include <CepGen/Modules/PartonFluxFactory.h>
+#include <CepGen/PartonFluxes/KTFlux.h>
+#include <CepGen/Physics/PDG.h>
+#include <CepGen/Utils/Math.h>
 
 #include <cmath>
 
-#include "CepGen/Core/Exception.h"
-#include "CepGen/Modules/PartonFluxFactory.h"
-#include "CepGen/PartonFluxes/KTFlux.h"
-#include "CepGen/Physics/PDG.h"
-#include "CepGen/Utils/Math.h"
-#include "CepGen/Utils/StreamCollector.h"
+#include "CepGenTMDlib/Interface.h"
 
 using namespace cepgen;
-using namespace std::string_literals;
 
 class TMDFlux final : public KTFlux {
 public:
   explicit TMDFlux(const ParametersList& params)
-      : KTFlux(params), parton_pdgid_(steer<int>("partonPdgId")), quiet_(steer<bool>("quiet")) {
-    switch (parton_pdgid_) {  // fail early on unsupported partons
-      case PDG::down:
-      case PDG::up:
-      case 4:  // charm
-      case 5:  // bottom
-      case PDG::gluon:
-      case PDG::photon:
-        break;
-      default:
-        throw CG_FATAL("TMDFlux") << "Parton id=" << parton_pdgid_ << " is not handled by this TMD evaluator.";
-    }
-    const auto set = steer<std::string>("set");
-    if (set.empty())
-      throw CG_FATAL("TMDFlux") << "Failed to retrieve a set name.";
-    tmd_.setVerbosity(steer<int>("verbosity"));
-    const auto init = [this, &set] {
-      if (const auto replica = steer<int>("replica"); replica >= 0)
-        tmd_.TMDinit(set, replica);
-      else
-        tmd_.TMDinit(set);
-    };
-    if (quiet_) {
-      std::string buf;
-      utils::StreamCollector sc(buf);
-      init();
-    } else
-      init();
-  }
+      : KTFlux(params), parton_pdgid_(steer<int>("partonPdgId")), tmd_(parameters()) {}
 
   static ParametersDescription description() {
     auto desc = KTFlux::description();
     desc.setDescription("TMDlib kt-dependent flux");
-    desc.add("set", "PB-NLO+QED-HERAI+II-set2"s).setDescription("dataset name");
-    desc.add("verbosity", 99).setDescription("TMDlib evaluator verbosity");
-    desc.add("replica", -1).setDescription("dataset replica");
-    desc.add("quiet", true)
-        .setDescription("silence the TMDlib output (redirects the process-wide stdout/stderr at each call)");
+    desc += tmdlib::Interface::description();
     desc.addAs<int, pdgid_t>("partonPdgId", PDG::photon)
-        .setDescription("parton PDG id (1/2: valence d/u, 4: charm, 5: bottom, 21: gluon, 22: photon)");
+        .setDescription("parton PDG id (1/2: valence d/u, 4: charm, 5: bottom, 21: gluon, 22: photon)")
+        .allow(PDG::down)
+        .allow(PDG::up)
+        .allow(4)
+        .allow(5)
+        .allow(PDG::gluon)
+        .allow(PDG::photon);
     return desc;
   }
 
   bool fragmenting() const override { return true; }
   bool mxIntegrated() const override { return true; }    ///< TMDs integrated over remnant states
-  bool singleThreaded() const override { return true; }  ///< TMDlib holds internal state
+  bool singleThreaded() const override { return true; }  ///< TMDlib state, process-wide stdout/stderr redirection
   double mass2() const override { return mp2_; }
   spdgid_t partonPdgId() const override { return parton_pdgid_; }
 
@@ -87,25 +59,19 @@ public:
       return 0.;
     // output ordering of the TMDlib "uval, dval, sea, charm, bottom, gluon, photon" TMDpdf overload
     double uval{0.}, dval{0.}, sea{0.}, charm{0.}, bottom{0.}, gluon{0.}, photon{0.};
-    const auto evaluate = [&] {
-      tmd_.TMDpdf(x,
-                  0.,  // xbar
-                  std::sqrt(kt2),
-                  std::sqrt(q2),  // evolution scale mu
-                  uval,
-                  dval,
-                  sea,
-                  charm,
-                  bottom,
-                  gluon,
-                  photon);
-    };
-    if (quiet_) {
-      std::string buf;
-      utils::StreamCollector sc(buf);
-      evaluate();
-    } else
-      evaluate();
+    tmd_.call([&] {
+      tmd_.tmd().TMDpdf(x,
+                        0.,  // xbar
+                        std::sqrt(kt2),
+                        std::sqrt(q2),  // evolution scale mu
+                        uval,
+                        dval,
+                        sea,
+                        charm,
+                        bottom,
+                        gluon,
+                        photon);
+    });
     switch (parton_pdgid_) {
       case PDG::down:
         return dval;
@@ -120,13 +86,12 @@ public:
       case PDG::photon:
         return photon;
       default:
-        return 0.;  // unreachable: parton id validated at construction
+        throw CG_FATAL("TMDFlux:fluxQ2") << "Parton id=" << parton_pdgid_ << " is not handled by this TMD evaluator.";
     }
   }
 
 private:
-  mutable TMDlib::TMD tmd_;
   const int parton_pdgid_;
-  const bool quiet_;
+  const tmdlib::Interface tmd_;
 };
 REGISTER_KT_FLUX("tmd", 50, TMDFlux);

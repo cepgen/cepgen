@@ -11,7 +11,7 @@ endif()
 cepgen_build(CepGenTMDlib
     SOURCES src/*.cpp
     LIBRARIES ${TMDlib}
-    INCLUDES ${TMDlib_INCLUDE} ${TMDlib_INCLUDE}/tmdlib
+    INCLUDES ${CMAKE_CURRENT_SOURCE_DIR} ${TMDlib_INCLUDE} ${TMDlib_INCLUDE}/tmdlib
     COMPONENT tmdlib)
 cpack_add_component(tmdlib
     DISPLAY_NAME "CepGen TMDlib wrappers library"

@@ -16,44 +16,31 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include <tmdlib/TMDlib.h>
+#include <CepGen/Modules/CouplingFactory.h>
+#include <CepGen/Physics/Coupling.h>
 
-#include "CepGen/Core/Exception.h"
-#include "CepGen/Modules/CouplingFactory.h"
-#include "CepGen/Physics/Coupling.h"
-#include "CepGen/Utils/StreamCollector.h"
+#include "CepGenTMDlib/Interface.h"
 
-using namespace cepgen;
-using namespace std::string_literals;
+namespace cepgen::tmdlib {
+  class AlphaS final : public Coupling {
+  public:
+    explicit AlphaS(const ParametersList& params) : Coupling(params), tmd_(parameters()) {}
 
-class TMDAlphaS final : public Coupling {
-public:
-  explicit TMDAlphaS(const ParametersList& params) : Coupling(params) {
-    const auto name = steer<std::string>("name");
-    if (name.empty())
-      throw CG_FATAL("TMDAlphaS") << "Failed to retrieve a set name.";
-    tmd_.setVerbosity(steer<int>("verbosity"));
-    std::string buf;
-    utils::StreamCollector sc(buf);
-    if (const auto replica = steer<int>("replica"); replica >= 0)
-      tmd_.TMDinit(name, replica);
-    else
-      tmd_.TMDinit(name);
-  }
+    static ParametersDescription description() {
+      auto desc = Coupling::description();
+      desc.setDescription("TMDlib alpha(S) evolution algorithm");
+      desc += tmdlib::Interface::description();
+      return desc;
+    }
 
-  static ParametersDescription description() {
-    auto desc = Coupling::description();
-    desc.setDescription("TMDlib alpha(S) evolution algorithm");
-    desc.add("name", "PB-NLO+QED-HERAI+II-set2"s).setDescription("dataset name (same default as the 'tmd' flux)");
-    desc.add("verbosity", 99).setDescription("TMDlib evaluator verbosity");
-    desc.add("replica", -1).setDescription("dataset replica");
-    return desc;
-  }
+    double operator()(double q) const override {
+      return tmd_.call([this, &q] { return tmd_.tmd().TMDalphas(q); });
+    }
+    bool singleThreaded() const override { return true; }
 
-  double operator()(double q) const override { return tmd_.TMDalphas(q); }
-  bool singleThreaded() const override { return true; }
-
-private:
-  mutable TMDlib::TMD tmd_;
-};
+  private:
+    const tmdlib::Interface tmd_;
+  };
+}  // namespace cepgen::tmdlib
+using TMDAlphaS = cepgen::tmdlib::AlphaS;
 REGISTER_ALPHAS_MODULE("tmd", TMDAlphaS);
