@@ -21,6 +21,7 @@
 
 #include "CepGen/Modules/ModuleFactory.h"
 #include "CepGen/Modules/NamedModule.h"
+#include "CepGen/Utils/Limits.h"
 
 /// Add a generic resonance modelling builder definition
 #define REGISTER_RESONANCE_MODEL(name, obj)                                           \
@@ -40,12 +41,29 @@ namespace cepgen {
 
     static ParametersDescription description();
 
+    /// Prepare the resonance sampling over a finite mass window
+    /// \param[in] window Mass window (GeV) to be sampled
+    /// \param[in] num_bins Number of cells of the inverse-CDF table
+    void initialise(const Limits& window, size_t num_bins = 8192);
+
     virtual double pdf(double m) const = 0;  ///< Density in m (GeV^-1)
     virtual double scale() const = 0;        ///< Characteristic half-width (GeV): Gamma, sigma, ...
-    double mass() const { return mass_; }    ///< Nominal mass (GeV)
+
+    double mass() const { return mass_; }          ///< Nominal mass (GeV)
+    double fraction() const { return fraction_; }  ///< Fraction of the cross section retained over sampling window
+
+    /// Sample the lineshape in the window, given u uniform in [0,1]
+    /// \return pair (mass, weight), in GeV
+    std::pair<double, double> sample(double u) const;
 
   protected:
     const double mass_;  ///< Nominal mass (GeV)
+
+  private:
+    Limits window_;            ///< Sampled mass window
+    double dm_{0.};            ///< Width of the inverse-CDF table cells
+    double fraction_{0.};      ///< Integral of the pdf over the window
+    std::vector<double> cdf_;  ///< Normalised cumulative distribution function at the cells edges
   };
 
   /// A resonance modellings factory

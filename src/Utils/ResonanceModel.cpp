@@ -16,6 +16,7 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <algorithm>
 #include <cmath>
 
 #include "CepGen/Core/Exception.h"
@@ -32,6 +33,37 @@ namespace cepgen {
     desc.setDescription("Generic resonance modelling");
     desc.add("mass", -1.).setDescription("nominal mass, in GeV (if negative, set by the consumer of this model)");
     return desc;
+  }
+
+  void ResonanceModel::initialise(const Limits& window, size_t num_bins) {
+    if (!window.valid() || num_bins < 16)
+      throw CG_ERROR("ResonanceModel:initialise") << "Invalid sampling window " << window << " or table size.";
+    window_ = window;
+    dm_ = window_.range() / num_bins;
+    cdf_.assign(num_bins + 1, 0.);
+    for (size_t i = 0; i < num_bins; ++i) {  // Simpson integral over each cell
+      const auto lo = window_.min() + i * dm_;
+      cdf_[i + 1] = cdf_[i] + dm_ / 6. * (pdf(lo) + 4. * pdf(lo + 0.5 * dm_) + pdf(lo + dm_));
+    }
+    fraction_ = cdf_.back();
+    if (fraction_ <= 0.)
+      throw CG_ERROR("ResonanceModel:initialise") << "The lineshape has no support in the window " << window_ << ".";
+    for (auto& c : cdf_)
+      c /= fraction_;
+    cdf_.back() = 1.;
+  }
+
+  std::pair<double, double> ResonanceModel::sample(double u) const {
+    if (cdf_.empty())
+      throw CG_FATAL("ResonanceModel:sample") << "The model was not initialised over a mass window.";
+    u = std::clamp(u, 0., 1.);
+    const auto it = std::upper_bound(cdf_.begin(), cdf_.end(), u);
+    const size_t i = std::min<size_t>(std::max<ptrdiff_t>(it - cdf_.begin() - 1, 0), cdf_.size() - 2);
+    if (const auto dcdf = cdf_[i + 1] - cdf_[i]; dcdf > 0.) {
+      const auto m = window_.min() + (i + (u - cdf_[i]) / dcdf) * dm_;
+      return {m, pdf(m) * dm_ / dcdf};
+    }
+    return {window_.min() + (i + 0.5) * dm_, 0.};
   }
 
   /// Relativistic Breit-Wigner with constant width, defined in s=m^2 and expressed as a density in m

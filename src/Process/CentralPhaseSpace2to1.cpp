@@ -22,7 +22,6 @@
 #include "CepGen/Process/CentralPhaseSpace.h"
 #include "CepGen/Process/Process.h"
 #include "CepGen/Utils/ResonanceModel.h"
-#include "CepGen/Utils/ResonanceSampler.h"
 
 using namespace std::string_literals;
 using namespace cepgen;
@@ -46,7 +45,6 @@ public:
   std::vector<IntegrationVariable> integrationVariables() override {
     if (mass_ = mass(0); mass_ <= 0.)
       throw CG_FATAL("CentralPhaseSpace2to1") << "Resonance must be massive (m=" << mass_ << " GeV).";
-    sampler_.reset();  // the sampler refers to the model: to be destroyed first
     resonance_model_.reset();
     auto m_min = mass_;
     if (auto resonance_model = steer<ParametersList>("resonanceModel"); !resonance_model.empty()) {
@@ -59,10 +57,9 @@ public:
       const Limits m_range{std::max(1.e-3, mass_ - num_widths * resonance_model_->scale()),
                            /*           */ mass_ + num_widths * resonance_model_->scale()};
       m_min = m_range.min();
-      sampler_ =
-          std::make_unique<utils::ResonanceSampler>(*resonance_model_, m_range, steerAs<int, size_t>("tableSize"));
+      resonance_model_->initialise(m_range, steerAs<int, size_t>("tableSize"));
       CG_INFO("CentralPhaseSpace2to1") << "Lineshape '" << resonance_model_->name() << "' sampled in m = " << m_range
-                                       << " GeV, containing " << 100. * sampler_->fraction()
+                                       << " GeV, containing " << 100. * resonance_model_->fraction()
                                        << "% of the lineshape (the rest is cut from the cross section).";
     }
 
@@ -72,7 +69,7 @@ public:
         kin_cuts.rapidity_single.truncate(Limits{labRapidity() - max_rapidity, labRapidity() + max_rapidity}) -
         labRapidity();
     std::vector<IntegrationVariable> vars{{y_, proc::Process::Mapping::linear, lim_rap, "y", "Resonance rapidity"}};
-    if (sampler_)
+    if (resonance_model_)
       vars.push_back({u_, proc::Process::Mapping::linear, Limits{0., 1.}, "u_mass", "Resonance mass (inverse CDF)"});
     return vars;
   }
@@ -86,8 +83,8 @@ public:
       return 0.;
 
     double m_res = mass_, weight = 1.;
-    if (sampler_) {
-      std::tie(m_res, weight) = sampler_->sample(u_);
+    if (resonance_model_) {
+      std::tie(m_res, weight) = resonance_model_->sample(u_);
       if (weight <= 0.)
         return 0.;
     }
@@ -99,7 +96,6 @@ public:
 private:
   double mass_{0.};
   std::unique_ptr<ResonanceModel> resonance_model_;
-  std::unique_ptr<utils::ResonanceSampler> sampler_;
   // mapped variables
   double y_{0.};  ///< Resonance rapidity
   double u_{0.};  ///< Mass-sampling variable
