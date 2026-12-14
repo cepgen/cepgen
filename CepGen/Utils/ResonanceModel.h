@@ -34,20 +34,18 @@
 
 namespace cepgen {
   /// Mass lineshape of a resonance: probability density p(m) in the resonance mass m, normalised to 1 over the real line
-  /// \note To add a shape, derive from this class and return its pdf and a characteristic scale (used to size the
-  ///  sampling window as M +/- numWidths*scale); then add a line in the lineshape builder of the 2to1 mapper.
   class ResonanceModel : public NamedModule<ResonanceModel> {
   public:
-    explicit ResonanceModel(const ParametersList& params) : NamedModule(params) {}
+    explicit ResonanceModel(const ParametersList&);
 
-    static ParametersDescription description() {
-      auto desc = ParametersDescription();
-      desc.setDescription("Generic resonance modelling");
-      return desc;
-    }
+    static ParametersDescription description();
 
     virtual double pdf(double m) const = 0;  ///< Density in m (GeV^-1)
     virtual double scale() const = 0;        ///< Characteristic half-width (GeV): Gamma, sigma, ...
+    double mass() const { return mass_; }    ///< Nominal mass (GeV)
+
+  protected:
+    const double mass_;  ///< Nominal mass (GeV)
   };
 
   /// A resonance modellings factory

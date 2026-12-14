@@ -22,19 +22,30 @@
 #include "CepGen/Utils/ResonanceModel.h"
 
 namespace cepgen {
+  ResonanceModel::ResonanceModel(const ParametersList& params) : NamedModule(params), mass_(steer<double>("mass")) {
+    if (mass_ <= 0.)
+      throw CG_ERROR("ResonanceModel") << "The resonance mass must be positive (got " << mass_ << " GeV).";
+  }
+
+  ParametersDescription ResonanceModel::description() {
+    auto desc = ParametersDescription();
+    desc.setDescription("Generic resonance modelling");
+    desc.add("mass", -1.).setDescription("nominal mass, in GeV (if negative, set by the consumer of this model)");
+    return desc;
+  }
+
   /// Relativistic Breit-Wigner with constant width, defined in s=m^2 and expressed as a density in m
   ///   rho(s) = (1/pi) M Gamma / [(s-M^2)^2 + M^2 Gamma^2],   p(m) = 2 m rho(m^2)
   class BreitWignerModel final : public ResonanceModel {
   public:
-    BreitWignerModel(const ParametersList& params)
-        : ResonanceModel(params), mass_(steer<double>("mass")), width_(steer<double>("width")) {
-      if (mass_ <= 0. || width_ <= 0.)
-        throw CG_ERROR("BreitWignerModel") << "mass and width must be positive.";
+    BreitWignerModel(const ParametersList& params) : ResonanceModel(params), width_(steer<double>("width")) {
+      if (width_ <= 0.)
+        throw CG_ERROR("BreitWignerModel") << "The width must be positive (got " << width_ << " GeV).";
     }
     static ParametersDescription description() {
       auto desc = ResonanceModel::description();
-      desc.setDescription("Relativistic Breit-Wigner, constant width ('width', default: PDG width)");
-      desc.add("width", -1.).setDescription("total width, in GeV (if negative, taken from the PDG table)");
+      desc.setDescription("Relativistic Breit-Wigner, constant width");
+      desc.add("width", -1.).setDescription("total width, in GeV (if negative, set by the consumer of this model)");
       return desc;
     }
     double pdf(double m) const override {
@@ -45,17 +56,15 @@ namespace cepgen {
 
   private:
     static constexpr double prefactor_ = 2. / M_PI;
-    const double mass_;
     const double width_;
   };
 
   /// Gaussian of mean M and width sigma
   class GaussianModel final : public ResonanceModel {
   public:
-    GaussianModel(const ParametersList& params)
-        : ResonanceModel(params), mu_(steer<double>("mean")), sigma_(steer<double>("sigma")) {
+    GaussianModel(const ParametersList& params) : ResonanceModel(params), sigma_(steer<double>("sigma")) {
       if (sigma_ <= 0.)
-        throw std::invalid_argument("Gaussian: sigma must be positive");
+        throw CG_ERROR("GaussianModel") << "sigma must be positive.";
     }
     static ParametersDescription description() {
       auto desc = ResonanceModel::description();
@@ -64,14 +73,13 @@ namespace cepgen {
       return desc;
     }
     double pdf(double m) const override {
-      const auto x = (m - mu_) / sigma_;
+      const auto x = (m - mass_) / sigma_;
       return prefactor_ * std::exp(-0.5 * x * x) / sigma_;
     }
     double scale() const override { return sigma_; }
 
   private:
     static constexpr double prefactor_ = 1. / std::sqrt(2. * M_PI);
-    const double mu_;
     const double sigma_;
   };
 
@@ -84,7 +92,6 @@ namespace cepgen {
   public:
     explicit CrystalBallModel(const ParametersList& params)
         : ResonanceModel(params),
-          mu_(steer<double>("mu")),
           sigma_(steer<double>("sigma")),
           alpha_l_(steer<double>("alpha")),
           n_l_(steer<double>("n")) {
@@ -95,7 +102,8 @@ namespace cepgen {
       a_l_ = std::pow(n_l_ / alpha_l_, n_l_) * std::exp(-0.5 * alpha_l_ * alpha_l_);
       b_l_ = n_l_ / alpha_l_ - alpha_l_;
       const auto tail_l = n_l_ / (alpha_l_ * (n_l_ - 1.)) * std::exp(-0.5 * alpha_l_ * alpha_l_);
-      const auto core = std::sqrt(M_PI / 2.) * std::erf(alpha_l_ / M_SQRT2);
+      // Gaussian core from -alpha to +infinity (no high-side tail)
+      const auto core = std::sqrt(M_PI / 2.) * (std::erf(alpha_l_ / M_SQRT2) + 1.);
       norm_ = 1. / (sigma_ * (tail_l + core));
     }
     static ParametersDescription description() {
@@ -107,7 +115,7 @@ namespace cepgen {
       return desc;
     }
     double pdf(double m) const override {
-      const auto x = (m - mu_) / sigma_;
+      const auto x = (m - mass_) / sigma_;
       if (x < -alpha_l_)
         return norm_ * a_l_ * std::pow(b_l_ - x, -n_l_);
       return norm_ * std::exp(-0.5 * x * x);
@@ -115,7 +123,6 @@ namespace cepgen {
     double scale() const override { return sigma_; }
 
   protected:
-    const double mu_;
     const double sigma_;
     const double alpha_l_;
     const double n_l_;
@@ -151,7 +158,7 @@ namespace cepgen {
       return desc;
     }
     double pdf(double m) const override {
-      const auto x = (m - mu_) / sigma_;
+      const auto x = (m - mass_) / sigma_;
       if (x < -alpha_l_)
         return norm_ * a_l_ * std::pow(b_l_ - x, -n_l_);
       if (x > alpha_r_)
