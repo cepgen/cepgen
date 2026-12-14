@@ -16,11 +16,9 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include <cmath>
-#include <tuple>
-
 #include "CepGen/Core/Exception.h"
 #include "CepGen/Modules/CentralPhaseSpaceFactory.h"
+#include "CepGen/Physics/PDG.h"
 #include "CepGen/Process/CentralPhaseSpace.h"
 #include "CepGen/Process/Process.h"
 #include "CepGen/Utils/ResonanceModel.h"
@@ -29,7 +27,7 @@
 using namespace std::string_literals;
 using namespace cepgen;
 
-/// 2-to-1 central system phase space mapper (single resonance R produced from the two-parton system)
+/// 2-to-1 central system phase space mapper
 class CentralPhaseSpace2to1 final : public CentralPhaseSpace {
 public:
   explicit CentralPhaseSpace2to1(const ParametersList& params) : CentralPhaseSpace(params) {}
@@ -37,8 +35,7 @@ public:
   static ParametersDescription description() {
     auto desc = CentralPhaseSpace::description();
     desc.setDescription("2-to-1 central system phase space mapper (single resonance)");
-    desc.add("resonanceModel", ParametersDescription{})
-        .setDescription("mass lineshape: narrow, breitWigner, gaussian, crystalBall, doubleCrystalBall");
+    desc.add("resonanceModel", ParametersDescription{}).setDescription("mass lineshape model (empty: fixed mass)");
     desc.add("numWidths", 25.);
     desc.add("tableSize", 8192).setDescription("number of cells of the inverse-CDF table");
     return desc;
@@ -47,16 +44,21 @@ public:
   size_t multiplicity() const override { return 1; }
 
   std::vector<IntegrationVariable> integrationVariables() override {
-    mass_ = mass(0);
-    if (mass_ <= 0.)
+    if (mass_ = mass(0); mass_ <= 0.)
       throw CG_FATAL("CentralPhaseSpace2to1") << "Resonance must be massive (m=" << mass_ << " GeV).";
+    sampler_.reset();  // the sampler refers to the model: to be destroyed first
     resonance_model_.reset();
-    sampler_.reset();
-    if (const auto resonance_model = steer<ParametersList>("resonanceModel"); !resonance_model.empty()) {
+    auto m_min = mass_;
+    if (auto resonance_model = steer<ParametersList>("resonanceModel"); !resonance_model.empty()) {
+      resonance_model.set<double>("mass", mass_);  // the resonance mass is always the one of the produced particle
+      if (resonance_model.get<double>("width", -1.) < 0.)
+        if (const auto width = PDG::get()(particles().at(0)).width; width > 0.)
+          resonance_model.set<double>("width", width);
       resonance_model_ = ResonanceModelFactory::get().build(resonance_model);
       const auto num_widths = steer<double>("numWidths");
       const Limits m_range{std::max(1.e-3, mass_ - num_widths * resonance_model_->scale()),
                            /*           */ mass_ + num_widths * resonance_model_->scale()};
+      m_min = m_range.min();
       sampler_ =
           std::make_unique<utils::ResonanceSampler>(*resonance_model_, m_range, steerAs<int, size_t>("tableSize"));
       CG_INFO("CentralPhaseSpace2to1") << "Lineshape '" << resonance_model_->name() << "' sampled in m = " << m_range
@@ -65,7 +67,7 @@ public:
     }
 
     const auto& kin_cuts = kinematics().cuts().central;
-    const auto max_rapidity = std::max(1., std::log(kinematics().incomingBeams().sqrtS() / mass_));
+    const auto max_rapidity = std::max(1., std::log(kinematics().incomingBeams().sqrtS() / m_min));
     const auto lim_rap =
         kin_cuts.rapidity_single.truncate(Limits{labRapidity() - max_rapidity, labRapidity() + max_rapidity}) -
         labRapidity();
