@@ -276,7 +276,8 @@ void FactorisedProcess::fillKinematics() {
   if (symmetrise_ && random_generator_->uniformInt(0, 1) == 1) {  // symmetrise the el-in and in-el cases
     std::swap(pX(), pY());
     std::swap(q1(), q2());
-    std::swap(pc(0), pc(1));
+    if (central_particles_.size() == 2)
+      std::swap(pc(0), pc(1));
     for (auto* momentum : {&q1(), &q2(), &pX(), &pY()})
       momentum->mirrorZ();
     for (size_t i = 0; i < central_particles_.size(); ++i)  // loop over all central particles
