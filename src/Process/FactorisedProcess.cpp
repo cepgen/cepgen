@@ -116,7 +116,7 @@ std::unique_ptr<CentralPhaseSpace> FactorisedProcess::buildCentralPhaseSpace() c
         << "No central system phase space mapper available for a " << central_particles_.size()
         << "-particle central system (" << central_particles_ << "). "
         << "Registered mappers: " << CentralPhaseSpaceFactory::get().modules() << ".";
-  return CentralPhaseSpaceFactory::get().build(mapper_name);
+  return CentralPhaseSpaceFactory::get().build(mapper_name, steer<ParametersList>("centralPhaseSpace"));
 }
 
 spdgids_t FactorisedProcess::partons() const {
@@ -385,6 +385,8 @@ ParametersDescription FactorisedProcess::description() {
                .setDescription("Parton fluxes modelling"));
   desc.add("partonsGenerator", ""s)
       .setDescription("incoming partons generator type: 'kt' (kT-factorised) or 'coll' (collinear); empty: 'kt'");
+  desc.add("centralPhaseSpace", ParametersDescription{})
+      .setDescription("central system phase space mapper steering (module chosen from the central multiplicity)");
   desc.add("logPartonVirtuality", true).setDescription("generate linearly to log(Q^2) instead of Q^2?");
   desc.add("symmetrise", false).setDescription("Symmetrise along z the central system?");
   desc.add("randomiseCharge", true).setDescription("randomise the charges of the central system (if charged)?");
