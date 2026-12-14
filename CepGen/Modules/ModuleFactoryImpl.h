@@ -41,6 +41,7 @@
 #include "CepGen/Utils/Drawer.h"
 #include "CepGen/Utils/Functional.h"
 #include "CepGen/Utils/RandomGenerator.h"
+#include "CepGen/Utils/ResonanceModel.h"
 
 namespace cepgen {
   template class ModuleFactory<amplitudes::HelicityAmplitudes>;
@@ -59,6 +60,7 @@ namespace cepgen {
   template class ModuleFactory<Integrator>;
   template class ModuleFactory<KTFlux>;
   template class ModuleFactory<proc::Process>;
+  template class ModuleFactory<ResonanceModel>;
   template class ModuleFactory<sigrat::Parameterisation>;
   template class ModuleFactory<strfun::Parameterisation>;
   template class ModuleFactory<SurvivalFactor>;
