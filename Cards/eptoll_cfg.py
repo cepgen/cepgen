@@ -8,6 +8,8 @@ from FormFactors.pointLikeFermion_cfi import pointLikeFermion
 process = kt.process.clone('pptoff',
     processParameters = cepgen.Parameters(
         pair = PDG.muon,
+        #--- lepton-hadron survival factor
+        #survivalFactor = cepgen.Module('leptonHadron'),
     ),
     inKinematics = cepgen.Parameters(
         pdgIds = (PDG.proton, PDG.electron),
