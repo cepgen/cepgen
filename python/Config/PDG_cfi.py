@@ -22,6 +22,7 @@ PDG = Parameters(
     photon    = Parameters(pdgid = 22),
     Z         = Parameters(pdgid = 23),
     W         = Parameters(pdgid = 24),
+    higgs     = Parameters(pdgid = 25),
     proton    = Parameters(pdgid = 2212),
     neutron   = Parameters(pdgid = 2112),
 )
