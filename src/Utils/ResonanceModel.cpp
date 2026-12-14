@@ -70,7 +70,7 @@ namespace cepgen {
   ///   rho(s) = (1/pi) M Gamma / [(s-M^2)^2 + M^2 Gamma^2],   p(m) = 2 m rho(m^2)
   class BreitWignerModel final : public ResonanceModel {
   public:
-    BreitWignerModel(const ParametersList& params) : ResonanceModel(params), width_(steer<double>("width")) {
+    explicit BreitWignerModel(const ParametersList& params) : ResonanceModel(params), width_(steer<double>("width")) {
       if (width_ <= 0.)
         throw CG_ERROR("BreitWignerModel") << "The width must be positive (got " << width_ << " GeV).";
     }
@@ -94,7 +94,7 @@ namespace cepgen {
   /// Gaussian of mean M and width sigma
   class GaussianModel final : public ResonanceModel {
   public:
-    GaussianModel(const ParametersList& params) : ResonanceModel(params), sigma_(steer<double>("sigma")) {
+    explicit GaussianModel(const ParametersList& params) : ResonanceModel(params), sigma_(steer<double>("sigma")) {
       if (sigma_ <= 0.)
         throw CG_ERROR("GaussianModel") << "sigma must be positive.";
     }
