@@ -16,6 +16,9 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <algorithm>
+
+#include "CepGen/Core/Exception.h"
 #include "CepGen/Utils/ResonanceModel.h"
 #include "CepGen/Utils/ResonanceSampler.h"
 
@@ -24,15 +27,14 @@ using namespace cepgen::utils;
 ResonanceSampler::ResonanceSampler(const ResonanceModel& shape, const Limits& m_range, size_t num_bins)
     : shape_(shape), m_range_(m_range), dm_(m_range.range() / num_bins), cdf_(num_bins + 1, 0.) {
   if (!m_range.valid() || num_bins < 16)
-    throw std::invalid_argument("ResonanceSampler: invalid window or table size");
+    throw CG_ERROR("ResonanceSampler") << "Invalid window or table size.";
   for (size_t i = 0; i < num_bins; ++i) {  // Simpson integral over each cell
     const auto lo = m_range_.min() + i * dm_;
-    const auto cell = dm_ / 6. * (shape_.pdf(lo) + 4. * shape_.pdf(lo + 0.5 * dm_) + shape_.pdf(lo + dm_));
-    cdf_[i + 1] = cdf_[i] + cell;
+    cdf_[i + 1] = cdf_[i] + dm_ / 6. * (shape_.pdf(lo) + 4. * shape_.pdf(lo + 0.5 * dm_) + shape_.pdf(lo + dm_));
   }
   fraction_ = cdf_.back();
   if (fraction_ <= 0.)
-    throw std::invalid_argument("ResonanceSampler: lineshape has no support in the sampling window");
+    throw CG_ERROR("ResonanceSampler") << "Lineshape has no support in the sampling window.";
   for (auto& c : cdf_)
     c /= fraction_;
   cdf_.back() = 1.;
