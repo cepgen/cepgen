@@ -340,6 +340,8 @@ void Process::initialise() {
     for (auto& cp : (*event_)[Particle::Role::CentralSystem])
       cp.get().setIntegerPdgId(cp.get().integerPdgId());
   }
+  if (survival_factor_)
+    survival_factor_->initialise(*event_);
   s_ = kin_.incomingBeams().s();
   sqs_ = std::sqrt(s_);
   inv_s_ = 1. / s_;

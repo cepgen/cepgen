@@ -1,6 +1,6 @@
 /*
  *  CepGen: a central exclusive processes event generator
- *  Copyright (C) 2023-2025  Laurent Forthomme
+ *  Copyright (C) 2023-2026  Laurent Forthomme
  *
  *  This program is free software: you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -16,6 +16,7 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "CepGen/Core/Exception.h"
 #include "CepGen/PartonFluxes/CollinearFlux.h"
 #include "CepGen/Physics/Utils.h"
 
@@ -31,6 +32,11 @@ ParametersDescription CollinearFlux::description() {
 
 double CollinearFlux::fluxQ2(double x, double q2) const {
   return fluxMX2(x, utils::mX2(x, q2, mass2()) /*FIXME on-shell assumption: xbj == x*/);
+}
+
+double CollinearFlux::fluxQ2MX2(double, double, double) const {
+  throw CG_FATAL("CollinearFlux:fluxQ2MX2")
+      << "Collinear flux '" << name() << "' cannot be evaluated differentially in the remnant mass.";
 }
 
 double CollinearFlux::fluxMX2(double x, double mx2) const {

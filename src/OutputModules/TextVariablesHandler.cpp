@@ -23,6 +23,7 @@
 #include "CepGen/EventFilter/EventExporter.h"
 #include "CepGen/Modules/EventExporterFactory.h"
 #include "CepGen/Utils/String.h"
+#include "CepGen/Utils/Value.h"
 
 using namespace cepgen;
 using namespace std::string_literals;
@@ -49,6 +50,10 @@ public:
     return desc;
   }
 
+  void setCrossSection(const Value& cross_section) override {
+    file_ << "# cross section: " << static_cast<double>(cross_section) << " +/- " << cross_section.uncertainty()
+          << " pb\n";
+  }
   bool operator<<(const Event& ev) override {
     if (variables_.empty())
       return true;

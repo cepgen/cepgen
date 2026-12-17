@@ -125,6 +125,8 @@ void IncomingBeams::setParameters(const ParametersList& params) {
     neg_form_factors = vec_form_factors.at(1);
   } else if (ParametersList form_factors; params_.cast("formFactors", form_factors) && !form_factors.empty())
     pos_form_factors = neg_form_factors = form_factors;
+  const bool pos_form_factors_steered = !pos_form_factors.name().empty(),
+             neg_form_factors_steered = !neg_form_factors.name().empty();
   // point-like lepton beams cannot be described by the (default) nucleon dipole form factors: use point-like fermions
   const auto set_lepton_form_factors = [](ParametersList& form_factors, int pdg_id) {
     if (const auto abs_pdg = std::abs(pdg_id);
@@ -155,14 +157,17 @@ void IncomingBeams::setParameters(const ParametersList& params) {
     pos_flux = neg_flux = PartonFluxFactory::get().describeParameters(fluxes).parameters();
   };
 
+  bool fluxes_steered_as_modules = false;  // fluxes given with their full parameters (and possibly form factors)?
   if (std::vector<ParametersList> vec_parton_fluxes;
       params_.cast("partonFluxes", vec_parton_fluxes) && vec_parton_fluxes.size() >= 2) {
     pos_flux = vec_parton_fluxes.at(0);
     neg_flux = vec_parton_fluxes.at(1);
-  } else if (ParametersList parton_fluxes; params_.cast("partonFluxes", parton_fluxes) && !parton_fluxes.empty())
+    fluxes_steered_as_modules = true;
+  } else if (ParametersList parton_fluxes; params_.cast("partonFluxes", parton_fluxes) && !parton_fluxes.empty()) {
     pos_flux = neg_flux = parton_fluxes;
-  else if (std::vector<std::string> vec_parton_fluxes_names;
-           params_.cast("partonFluxes", vec_parton_fluxes_names) && !vec_parton_fluxes_names.empty())
+    fluxes_steered_as_modules = true;
+  } else if (std::vector<std::string> vec_parton_fluxes_names;
+             params_.cast("partonFluxes", vec_parton_fluxes_names) && !vec_parton_fluxes_names.empty())
     set_part_fluxes_from_name_vector(vec_parton_fluxes_names);
   else if (std::string parton_fluxes_name;
            params_.cast("partonFluxes", parton_fluxes_name) && !parton_fluxes_name.empty())
@@ -175,8 +180,30 @@ void IncomingBeams::setParameters(const ParametersList& params) {
     set_part_fluxes_from_name(kt_fluxes_name);
     CG_WARNING("IncomingBeams") << "Key 'ktFluxes' is deprecated. Please use 'partonFluxes' instead.";
   }
-  pos_flux.set("formFactors", pos_form_factors);
-  neg_flux.set("formFactors", neg_form_factors);
+  // form factors explicitly steered in a parton flux module take precedence over the beam ones
+  const auto set_flux_form_factors =
+      [&fluxes_steered_as_modules](
+          ParametersList& flux, ParametersList& beam_plist, ParametersList beam_ff, bool beam_ff_steered) {
+        if (fluxes_steered_as_modules && flux.has<ParametersList>("formFactors"))
+          if (auto flux_ff = flux.get<ParametersList>("formFactors"); !flux_ff.name().empty()) {
+            if (beam_ff_steered && flux_ff.name() == beam_ff.name()) {  // same modelling: merge the parameters
+              auto merged_ff = beam_ff;
+              merged_ff += flux_ff;
+              flux_ff = merged_ff;
+            } else if (beam_ff_steered)
+              CG_WARNING("IncomingBeams")
+                  << "Form factors '" << flux_ff.name() << "' steered for the '" << flux.name()
+                  << "' parton flux take precedence over the beam form factors '" << beam_ff.name() << "'.";
+            if (!flux_ff.has<int>("pdgId"))
+              flux_ff.set<int>("pdgId", beam_ff.get<int>("pdgId"));
+            flux.set("formFactors", flux_ff);
+            beam_plist.set("formFactors", flux_ff);  // keep the beam description consistent
+            return;
+          }
+        flux.set("formFactors", beam_ff);
+      };
+  set_flux_form_factors(pos_flux, plist_pos, pos_form_factors, pos_form_factors_steered);
+  set_flux_form_factors(neg_flux, plist_neg, neg_form_factors, neg_form_factors_steered);
   if (!structure_functions_parameters.empty()) {
     pos_flux.set("structureFunctions", structure_functions_parameters);
     neg_flux.set("structureFunctions", structure_functions_parameters);

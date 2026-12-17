@@ -26,23 +26,23 @@
 #include "CepGen/Physics/PDG.h"
 #include "CepGen/Utils/Math.h"
 #include "CepGen/Utils/RandomGenerator.h"
-#include "PPtoPair.h"
+#include "PhotonPhoton2Pair.h"
 
 using namespace cepgen;
 
 /// \brief Compute the matrix element for a CE \f$\gamma\gamma\rightarrow W^+W^-\f$ process using \f$k_{\rm T}\f$-factorization approach
 /// \note The full theoretical description of this process definition may be found in \cite Luszczak:2018ntp.
-class PPtoWW final : public proc::PPtoPair {
+class PhotonPhoton2WW final : public proc::PhotonPhoton2Pair {
 public:
-  explicit PPtoWW(const ParametersList& params)
-      : PPtoPair(params,
-                 PolarisationState{polarisationParameters(params)},
-                 {static_cast<spdgid_t>(PDG::W), -static_cast<spdgid_t>(PDG::W)}) {}
+  explicit PhotonPhoton2WW(const ParametersList& params)
+      : PhotonPhoton2Pair(params,
+                          PolarisationState{polarisationParameters(params)},
+                          {static_cast<spdgid_t>(PDG::W), -static_cast<spdgid_t>(PDG::W)}) {}
 
-  proc::ProcessPtr clone() const override { return std::make_unique<PPtoWW>(parameters()); }
+  proc::ProcessPtr clone() const override { return std::make_unique<PhotonPhoton2WW>(parameters()); }
 
   static ParametersDescription description() {
-    auto desc = PPtoPair::description();
+    auto desc = PhotonPhoton2Pair::description();
     desc.setDescription("γγ → W⁺W¯");
     desc.addAs<int, pdgid_t>("pair", PDG::W).setDescription("type of central particles emitted");
     desc.add("ktFactorised", true);
@@ -59,25 +59,25 @@ public:
 private:
   void prepareFactorisedPhaseSpace() override {
     if (method_ == Mode::offShell) {
-      CG_WARNING("PPtoWW:ME") << "Method 1 (off-shell by Nachtmann et al.) is now referred to as method 2. "
-                              << "Please update your steering.";
+      CG_WARNING("PhotonPhoton2WW:ME") << "Method 1 (off-shell by Nachtmann et al.) is now referred to as method 2. "
+                                       << "Please update your steering.";
       method_ = Mode::helicity;
     }
-    PPtoPair::prepareFactorisedPhaseSpace();
+    PhotonPhoton2Pair::prepareFactorisedPhaseSpace();
     if (method_ == Mode::helicity) {  // invalid steering fails at initialisation
       if (!amplitudes_->hasAAWW())
-        throw CG_FATAL("PPtoWW:prepare") << "Invalid EFT extension enabled for γγ → W⁺W¯ (AAWW). Model '"
-                                         << amplitudes_->name()
-                                         << "' does not have a registered AAWW vertex in its specifications.";
-      CG_INFO("PPtoWW:prepare") << "Helicity amplitudes (model: " << amplitudes_->name()
-                                << ") initialised. Parameters: " << amplitudes_->parameters() << ".";
+        throw CG_FATAL("PhotonPhoton2WW:prepare")
+            << "Invalid EFT extension enabled for γγ → W⁺W¯ (AAWW). Model '" << amplitudes_->name()
+            << "' does not have a registered AAWW vertex in its specifications.";
+      CG_INFO("PhotonPhoton2WW:prepare") << "Helicity amplitudes (model: " << amplitudes_->name()
+                                         << ") initialised. Parameters: " << amplitudes_->parameters() << ".";
     }
-    CG_DEBUG("PPtoWW:prepare") << "matrix element computation method: " << static_cast<int>(method_) << ", "
-                               << "polarisation states: W1=" << polarisation_state_.polarisations().first
-                               << ", W2=" << polarisation_state_.polarisations().second << ".";
+    CG_DEBUG("PhotonPhoton2WW:prepare") << "matrix element computation method: " << static_cast<int>(method_) << ", "
+                                        << "polarisation states: W1=" << polarisation_state_.polarisations().first
+                                        << ", W2=" << polarisation_state_.polarisations().second << ".";
   }
   double computeFactorisedMatrixElement() override {
-    CG_DEBUG_LOOP("PPtoWW:ME") << "matrix element mode: " << static_cast<int>(method_) << ".";
+    CG_DEBUG_LOOP("PhotonPhoton2WW:ME") << "matrix element mode: " << static_cast<int>(method_) << ".";
     switch (method_) {
       case Mode::onShell: {  // on-shell matrix element (references: Phys.Rev.D 51 (1995) 4738, JHEP 02 (2015) 098)
         const double s_hat = shat(), t_hat = that(), u_hat = uhat();
@@ -91,9 +91,9 @@ private:
       case Mode::helicity:
         return helicityME();
       default:
-        throw CG_FATAL("PPtoWW:ME") << "Invalid ME calculation method (" << static_cast<int>(method_) << ")!";
+        throw CG_FATAL("PhotonPhoton2WW:ME") << "Invalid ME calculation method (" << static_cast<int>(method_) << ")!";
     }
   }
   double helicityPrefactor(double, double) const override { return 1.; }  ///< W+W- ampltiudes already have em prefactor
 };
-REGISTER_PROCESS("pptoww", PPtoWW);
+REGISTER_PROCESS("pptoww", PhotonPhoton2WW);

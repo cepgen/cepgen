@@ -37,6 +37,9 @@ namespace cepgen {
                                 double _width = -1.,
                                 const std::vector<int>& _charges = {},
                                 double _spin = -1.);
+    /// Copy constructor, binding the steered parameters to this object's own members
+    ParticleProperties(const ParticleProperties& oth) : ParticleProperties(oth.parameters()) {}
+    ParticleProperties& operator=(const ParticleProperties&);  ///< Assignment operator
 
     static ParametersDescription description();
 

@@ -18,8 +18,8 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef CepGenProcesses_PPtoPair_h
-#define CepGenProcesses_PPtoPair_h
+#ifndef CepGenProcesses_PhotonPhoton2Pair_h
+#define CepGenProcesses_PhotonPhoton2Pair_h
 
 #include <vector>
 
@@ -35,10 +35,12 @@ namespace cepgen::amplitudes {
 
 namespace cepgen::proc {
   /// Compute the 2-to-4 matrix element for a CE \f$\gamma\gamma\rightarrow Xf\bar X\f$ process
-  class PPtoPair : public FactorisedProcess {
+  class PhotonPhoton2Pair : public FactorisedProcess {
   public:
     /// \param[in] central explicit central system content (e.g. two particles of different masses)
-    explicit PPtoPair(const ParametersList& params, const PolarisationState& polarisations, const spdgids_t& central);
+    explicit PhotonPhoton2Pair(const ParametersList& params,
+                               const PolarisationState& polarisations,
+                               const spdgids_t& central);
 
     static ParametersDescription description();
 

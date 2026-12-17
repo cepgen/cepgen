@@ -1,6 +1,6 @@
 /*
  *  CepGen: a central exclusive processes event generator
- *  Copyright (C) 2023-2025  Laurent Forthomme
+ *  Copyright (C) 2023-2026  Laurent Forthomme
  *
  *  This program is free software: you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -31,6 +31,11 @@ namespace cepgen {
 
     virtual double fluxQ2(double x, double q2) const;         ///< Compute the collinear flux for an x/virtuality
     virtual double fluxMX2(double x, double mf2 = 0.) const;  ///< Compute the collinear flux for an x/remnant mass
+    /// Is this (fragmenting) flux already integrated over the remnant squared mass?
+    virtual bool mxIntegrated() const { return true; }
+    /// Collinear flux differential in the remnant squared mass, \f$\mathrm{d}f/\mathrm{d}m_X^2\f$, for an
+    /// x/virtuality/remnant squared mass (only if !mxIntegrated())
+    virtual double fluxQ2MX2(double x, double q2, double mx2) const;
 
     bool ktFactorised() const final { return false; }
   };
