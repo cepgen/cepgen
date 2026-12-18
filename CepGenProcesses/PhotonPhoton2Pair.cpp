@@ -82,9 +82,9 @@ void PhotonPhoton2Pair::prepareFactorisedPhaseSpace() {
         return [this](double q) { return kFourPi * qx2_ * alphaEM(q); };
       case PDG::pomeron: {
         if (cs_prop.colours == 0)
-          throw CG_FATAL("PPtoPair:prepare") << "Invalid fermion type for pomeron coupling. Should be a quark.";
+          throw CG_FATAL("PhotonPhoton2Pair:prepare") << "Invalid fermion type for pomeron coupling. Should be a quark.";
         if (method_ != Mode::offShell)
-          throw CG_FATAL("PPtoPair:prepare")
+          throw CG_FATAL("PhotonPhoton2Pair:prepare")
               << "Pomeron-initiated modes are only defined for the off-shell matrix element.";
         return [this, side](double /*no scale dependence*/) { return partonSampler(side).flux().beta2(0.); };
       }
