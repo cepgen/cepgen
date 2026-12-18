@@ -8,11 +8,20 @@ macro(cepgen_find_version cepgen_version git_branch git_hash)
     else()
       find_package(Git)
       if(Git_FOUND)
-        execute_process(COMMAND ${GIT_EXECUTABLE} log --pretty=format:'%h' -n 1 OUTPUT_VARIABLE hash ERROR_QUIET)
+        execute_process(COMMAND ${GIT_EXECUTABLE} log --pretty=format:'%h' -n 1
+                        OUTPUT_VARIABLE hash
+                        ERROR_QUIET
+                        WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
         string(STRIP "${hash}" hash)
         if(NOT "${hash}" STREQUAL "")
-            execute_process(COMMAND ${GIT_EXECUTABLE} describe --first-parent --tags --no-abbrev OUTPUT_VARIABLE git_tag ERROR_QUIET)
-            execute_process(COMMAND ${GIT_EXECUTABLE} rev-parse --abbrev-ref HEAD OUTPUT_VARIABLE branch ERROR_QUIET)
+            execute_process(COMMAND ${GIT_EXECUTABLE} describe --tags --no-abbrev
+                            OUTPUT_VARIABLE git_tag
+                            ERROR_QUIET
+                            WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+            execute_process(COMMAND ${GIT_EXECUTABLE} rev-parse --abbrev-ref HEAD
+                            OUTPUT_VARIABLE branch
+                            ERROR_QUIET
+                            WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
             string(STRIP "${git_tag}" git_tag)
             if(NOT "${git_tag}" STREQUAL "")
                 set(${cepgen_version} "${git_tag}")
