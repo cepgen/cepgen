@@ -11,7 +11,6 @@ process = kt.process.clone('pptoff',
         mode = cepgen.ProcessMode.ElasticElastic,
         pair = PDG.charm,
         method = 1,  # only the off-shell matrix element is defined for pomeron-initiated modes
-        pomeronBeta2 = 3.5,  # GeV^-2, to be kept consistent with the pomeron flux 'beta2' parameter
     ),
     inKinematics = cepgen.Parameters(
         pdgIds = (PDG.proton, PDG.proton),

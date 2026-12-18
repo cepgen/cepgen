@@ -82,7 +82,8 @@ void PhotonPhoton2Pair::prepareFactorisedPhaseSpace() {
         return [this](double q) { return kFourPi * qx2_ * alphaEM(q); };
       case PDG::pomeron: {
         if (cs_prop.colours == 0)
-          throw CG_FATAL("PhotonPhoton2Pair:prepare") << "Invalid fermion type for pomeron coupling. Should be a quark.";
+          throw CG_FATAL("PhotonPhoton2Pair:prepare")
+              << "Invalid fermion type for pomeron coupling. Should be a quark.";
         if (method_ != Mode::offShell)
           throw CG_FATAL("PhotonPhoton2Pair:prepare")
               << "Pomeron-initiated modes are only defined for the off-shell matrix element.";
@@ -99,6 +100,14 @@ void PhotonPhoton2Pair::prepareFactorisedPhaseSpace() {
   for (const auto& side : {PartonSampler::Side::positive, PartonSampler::Side::negative})
     if (const auto& flux = partonSampler(side).flux(); flux.partonPdgId() == PDG::pomeron)
       pomeron_fluxes_.emplace_back(&flux);
+  antiquark_sign_ = -1.;
+  mat1_weight_ = 0.5 * osp_.mat1, mat2_weight_ = 0.5 * osp_.mat2;
+  if (pomeron_fluxes_.size() == 1) {  // C=+1 pomeron exchanged between the proton and the pair the photon splits into
+    antiquark_sign_ = +1.;
+    const auto weight = mat1_weight_ + mat2_weight_;
+    const auto photon_on_positive_side = partons().at(0) != PDG::pomeron;
+    mat1_weight_ = photon_on_positive_side ? weight : 0., mat2_weight_ = photon_on_positive_side ? 0. : weight;
+  }
   // sum over final-state colours for colour-neutral (photon/pomeron) initial states
   // (colour factor already accounted for in coupling for gluon-induced processes)
   const auto colour_singlet = [](pdgid_t id) { return id == PDG::photon || id == PDG::pomeron; };
@@ -108,7 +117,7 @@ void PhotonPhoton2Pair::prepareFactorisedPhaseSpace() {
                        : 1.;
 }
 
-double PPtoPair::pomeronFF(double virtuality2) const {
+double PhotonPhoton2Pair::pomeronFF(double virtuality2) const {
   auto ff = 1.;
   for (const auto* flux : pomeron_fluxes_) {
     const auto beta2_0 = flux->beta2(0.);
@@ -138,7 +147,7 @@ double PhotonPhoton2Pair::offShellME() const {
   const auto amat2_2 = phiMatrixElement(zp_2, zm_2, q2_2, q2(), q1().transverse());
 
   //--- symmetrisation
-  const auto amat2 = 0.5 * (osp_.mat1 * amat2_1 + osp_.mat2 * amat2_2);
+  const auto amat2 = mat1_weight_ * amat2_1 + mat2_weight_ * amat2_2;
   if (!utils::positive(amat2))
     return 0.;
 

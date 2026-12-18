@@ -115,7 +115,7 @@ private:
     // (current conservation, on which the kT-factorised matrix element relies), evaluated at the virtuality of the
     // dominant (least off-shell) quark line
     const auto form_factor = pomeronFF(std::min(den_p / zp, den_m / zm));
-    const auto phi = Momentum(kp * phi_p - km * phi_m).setEnergy(kp - km);
+    const auto phi = Momentum(kp * phi_p + antiquark_sign_ * km * phi_m).setEnergy(kp + antiquark_sign_ * km);
     const auto dot = phi.threeProduct(vec_pho), cross = phi.crossProduct(vec_pho, Momentum::Z);
 
     const auto phi_0 = phi.energy(), phi2_0 = phi_0 * phi_0, phi_t = phi.p(), phi2_t = phi_t * phi_t;

@@ -97,6 +97,9 @@ namespace cepgen::proc {
     double colour_factor_{1.};
     std::vector<const PartonFlux*> pomeron_fluxes_;  ///< incoming pomeron fluxes (providing the vertex form factors)
 
+    double antiquark_sign_{-1.};  ///< exchanged parton coupling to antiquark, relative to quark (+1 for one pomeron)
+    double mat1_weight_{0.5}, mat2_weight_{0.5};  ///< weights of the two (splitting parton) matrix elements
+
     /// Product of quark-vertex form factors for all incoming pomerons
     /// \param[in] virtuality2 Squared virtuality of the internal quark line [GeV^2]
     double pomeronFF(double virtuality2) const;
