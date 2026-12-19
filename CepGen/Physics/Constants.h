@@ -1,6 +1,6 @@
 /*
  *  CepGen: a central exclusive processes event generator
- *  Copyright (C) 2013-2024  Laurent Forthomme
+ *  Copyright (C) 2013-2026  Laurent Forthomme
  *
  *  This program is free software: you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -25,8 +25,9 @@
 namespace cepgen::constants {
   /// Electromagnetic coupling constant \f$\alpha_{\rm em}=\frac{e^2}{4\pi\epsilon_0\hbar c}\f$
   constexpr double ALPHA_EM = 1. / 137.035999;
+  constexpr double FOUR_PI = 4. * M_PI;
 #if !defined(__CINT__) && !defined(__CLING__)
-  constexpr double G_EM_SQ = 4. * M_PI * ALPHA_EM;  ///< Electromagnetic charge (~0.303 in natural units)
+  constexpr double G_EM_SQ = FOUR_PI * ALPHA_EM;  ///< Electromagnetic charge (~0.303 in natural units)
 #endif
   constexpr double ALPHA_QCD = 0.1184;  ///< Strong coupling constant \f$\alpha_{\rm QCD} at the Z pole\f$
   /// Conversion factor between GeV\f$^{-2}\f$ and barn

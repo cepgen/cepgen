@@ -21,6 +21,7 @@
 #include "CepGen/Core/Exception.h"
 #include "CepGen/Event/Event.h"
 #include "CepGen/HelicityAmplitudes/HelicityAmplitudes.h"
+#include "CepGen/Physics/Constants.h"
 #include "CepGen/Physics/PDG.h"
 #include "CepGen/Physics/Utils.h"
 #include "CepGen/Process/FactorisedProcess.h"
@@ -75,10 +76,10 @@ void PhotonPhoton2Pair::prepareFactorisedPhaseSpace() {
       case PDG::gluon: {
         if (cs_prop.colours == 0)
           throw CG_FATAL("PhotonPhoton2Pair:prepare") << "Invalid fermion type for gluon coupling. Should be a quark.";
-        return [this](double q) { return kFourPi * 0.5 * alphaS(q); };
+        return [this](double q) { return constants::FOUR_PI * 0.5 * alphaS(q); };
       }
       case PDG::photon:
-        return [this](double q) { return kFourPi * qx2_ * alphaEM(q); };
+        return [this](double q) { return constants::FOUR_PI * qx2_ * alphaEM(q); };
       default:
         throw CG_FATAL("PhotonPhoton2Pair:prepare") << "Unsupported parton id: '" << parton_id << "'.";
     }
@@ -189,7 +190,7 @@ double PhotonPhoton2Pair::unpolarisedHelicityME() const {
 }
 
 double PhotonPhoton2Pair::helicityPrefactor(double q1, double q2) const {
-  return colour_factor_ * kFourPi * kFourPi * qx2_ * qx2_ * alphaEM(q1) * alphaEM(q2);
+  return colour_factor_ * constants::FOUR_PI * constants::FOUR_PI * qx2_ * qx2_ * alphaEM(q1) * alphaEM(q2);
 }
 
 /// Parameters for the off-shell matrix element

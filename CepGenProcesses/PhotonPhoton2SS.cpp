@@ -19,6 +19,7 @@
 #include "CepGen/Core/Exception.h"
 #include "CepGen/HelicityAmplitudes/HelicityAmplitudes.h"
 #include "CepGen/Modules/ProcessFactory.h"
+#include "CepGen/Physics/Constants.h"
 #include "CepGen/Physics/PDG.h"
 #include "CepGen/Utils/Math.h"
 #include "CepGen/Utils/RandomGenerator.h"
@@ -82,7 +83,8 @@ private:
         if (!utils::positive(d))
           return 0.;
         const auto q = std::sqrt(std::fabs(t_hat));  // t-hat negative in region of interest
-        const auto prefactor = colour_factor_ * kFourPi * kFourPi * qx2_ * qx2_ * alphaEM(q) * alphaEM(q);
+        const auto prefactor =
+            colour_factor_ * constants::FOUR_PI * constants::FOUR_PI * qx2_ * qx2_ * alphaEM(q) * alphaEM(q);
         if (!utils::positive(prefactor))
           return 0.;
 

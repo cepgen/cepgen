@@ -81,8 +81,6 @@ namespace cepgen::proc {
       return 0.;
     }
 
-    static constexpr double kFourPi = 4. * M_PI;
-
     PolarisationState polarisation_state_;
     enum class Mode { onShell = 0, offShell = 1, helicity = 2 } method_;
     std::unique_ptr<const amplitudes::HelicityAmplitudes> amplitudes_;  ///< helicity amplitudes (method 2 only)
