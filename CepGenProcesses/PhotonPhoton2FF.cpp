@@ -24,24 +24,24 @@
 #include "CepGen/Physics/PDG.h"
 #include "CepGen/Utils/Math.h"
 #include "CepGen/Utils/RandomGenerator.h"
-#include "PhotonPhoton2Pair.h"
+#include "ColourlessColourless2Pair.h"
 
 using namespace cepgen;
 using namespace std::string_literals;
 
 /// Compute the 2-to-4 matrix element for a CE \f$\gamma\gamma\rightarrow f\bar f\f$ process
-class PhotonPhoton2FF final : public cepgen::proc::PhotonPhoton2Pair {
+class PhotonPhoton2FF final : public cepgen::proc::ColourlessColourless2Pair {
 public:
   explicit PhotonPhoton2FF(const ParametersList& params)
-      : PhotonPhoton2Pair(params,
-                          PolarisationState{PolarisationState::Mode::TT},
-                          spdgids_t{+static_cast<spdgid_t>(params.get<ParticleProperties>("pair").pdgid),
-                                    -static_cast<spdgid_t>(params.get<ParticleProperties>("pair").pdgid)}) {}
+      : ColourlessColourless2Pair(params,
+                                  PolarisationState{PolarisationState::Mode::TT},
+                                  spdgids_t{+static_cast<spdgid_t>(params.get<ParticleProperties>("pair").pdgid),
+                                            -static_cast<spdgid_t>(params.get<ParticleProperties>("pair").pdgid)}) {}
 
   proc::ProcessPtr clone() const override { return std::make_unique<PhotonPhoton2FF>(parameters()); }
 
   static ParametersDescription description() {
-    auto desc = PhotonPhoton2Pair::description();
+    auto desc = ColourlessColourless2Pair::description();
     desc.setDescription("γγ → f⁺f¯");
     desc.addAs<int, pdgid_t>("pair", PDG::muon).setDescription("type of central particles emitted");
     desc.add("model", amplitudes::HelicityAmplitudesFactory::get().describeParameters("fermionQED"))
@@ -51,7 +51,7 @@ public:
 
 private:
   void prepareFactorisedPhaseSpace() override {
-    PhotonPhoton2Pair::prepareFactorisedPhaseSpace();
+    ColourlessColourless2Pair::prepareFactorisedPhaseSpace();
     const auto cs_prop = PDG::get()(central().at(0));
     // define central particle properties and couplings with partons
     if (!cs_prop.fermion() || cs_prop.charges.empty())
