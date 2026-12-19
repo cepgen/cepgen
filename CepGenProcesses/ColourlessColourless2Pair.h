@@ -18,8 +18,8 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef CepGenProcesses_PhotonPhoton2Pair_h
-#define CepGenProcesses_PhotonPhoton2Pair_h
+#ifndef CepGenProcesses_ColourlessColourless2Pair_h
+#define CepGenProcesses_ColourlessColourless2Pair_h
 
 #include <vector>
 
@@ -34,13 +34,13 @@ namespace cepgen::amplitudes {
 }  // namespace cepgen::amplitudes
 
 namespace cepgen::proc {
-  /// Compute the 2-to-4 matrix element for a CE \f$\gamma\gamma\rightarrow Xf\bar X\f$ process
-  class PhotonPhoton2Pair : public FactorisedProcess {
+  /// Compute the 2-to-4 matrix element for a CE two-colour singlet \f$X\bar X\f$ production process
+  class ColourlessColourless2Pair : public FactorisedProcess {
   public:
     /// \param[in] central explicit central system content (e.g. two particles of different masses)
-    explicit PhotonPhoton2Pair(const ParametersList& params,
-                               const PolarisationState& polarisations,
-                               const spdgids_t& central);
+    explicit ColourlessColourless2Pair(const ParametersList& params,
+                                       const PolarisationState& polarisations,
+                                       const spdgids_t& central);
 
     static ParametersDescription description();
 
@@ -85,8 +85,6 @@ namespace cepgen::proc {
       (void)vec_qt;
       return 0.;
     }
-
-    static constexpr double kFourPi = 4. * M_PI;
 
     PolarisationState polarisation_state_;
     enum class Mode { onShell = 0, offShell = 1, helicity = 2 } method_;

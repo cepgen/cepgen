@@ -26,24 +26,24 @@
 #include "CepGen/Physics/PDG.h"
 #include "CepGen/Utils/Math.h"
 #include "CepGen/Utils/RandomGenerator.h"
-#include "PhotonPhoton2Pair.h"
+#include "ColourlessColourless2Pair.h"
 
 using namespace cepgen;
 using namespace std::string_literals;
 
 /// Compute the 2-to-4 matrix element for a CE \f$\gamma\gamma/\gamma{\bb P}/{\bb P}{\bb P}\rightarrow f\bar f\f$ process
-class PhotonPhoton2FF final : public cepgen::proc::PhotonPhoton2Pair {
+class ColourlessColourless2FF final : public cepgen::proc::ColourlessColourless2Pair {
 public:
-  explicit PhotonPhoton2FF(const ParametersList& params)
-      : PhotonPhoton2Pair(params,
-                          PolarisationState{PolarisationState::Mode::TT},
-                          spdgids_t{+static_cast<spdgid_t>(params.get<ParticleProperties>("pair").pdgid),
-                                    -static_cast<spdgid_t>(params.get<ParticleProperties>("pair").pdgid)}) {}
+  explicit ColourlessColourless2FF(const ParametersList& params)
+      : ColourlessColourless2Pair(params,
+                                  PolarisationState{PolarisationState::Mode::TT},
+                                  spdgids_t{+static_cast<spdgid_t>(params.get<ParticleProperties>("pair").pdgid),
+                                            -static_cast<spdgid_t>(params.get<ParticleProperties>("pair").pdgid)}) {}
 
-  proc::ProcessPtr clone() const override { return std::make_unique<PhotonPhoton2FF>(parameters()); }
+  proc::ProcessPtr clone() const override { return std::make_unique<ColourlessColourless2FF>(parameters()); }
 
   static ParametersDescription description() {
-    auto desc = PhotonPhoton2Pair::description();
+    auto desc = ColourlessColourless2Pair::description();
     desc.setDescription("γγ/γℙ/ℙℙ/gg → f⁺f¯");
     desc.addAs<int, pdgid_t>("pair", PDG::muon).setDescription("type of central particles emitted");
     desc.add("model", amplitudes::HelicityAmplitudesFactory::get().describeParameters("fermionQED"))
@@ -53,21 +53,24 @@ public:
 
 private:
   void prepareFactorisedPhaseSpace() override {
-    PhotonPhoton2Pair::prepareFactorisedPhaseSpace();
+    ColourlessColourless2Pair::prepareFactorisedPhaseSpace();
     const auto cs_prop = PDG::get()(central().at(0));
     // define central particle properties and couplings with partons
     if (!cs_prop.fermion() || cs_prop.charges.empty())
-      throw CG_FATAL("PhotonPhoton2FF:prepare") << "Invalid fermion pair selected: " << cs_prop << ".";
+      throw CG_FATAL("ColourlessColourless2FF:prepare") << "Invalid fermion pair selected: " << cs_prop << ".";
     if (method_ == Mode::helicity) {
       if (!amplitudes_->hasAAFF())
-        throw CG_FATAL("PhotonPhoton2FF") << "Model '" << amplitudes_->name()
-                                          << "' does not have a registered γγ → f f̄ vertex in its specifications.";
-      CG_INFO("PhotonPhoton2FF:prepare") << "Helicity amplitudes (model: " << amplitudes_->name() << ") initialised. "
-                                         << "Parameters: " << amplitudes_->parameters() << ".";
+        throw CG_FATAL("ColourlessColourless2FF")
+            << "Model '" << amplitudes_->name()
+            << "' does not have a registered γγ → f f̄ vertex in its specifications.";
+      CG_INFO("ColourlessColourless2FF:prepare")
+          << "Helicity amplitudes (model: " << amplitudes_->name() << ") initialised. "
+          << "Parameters: " << amplitudes_->parameters() << ".";
     }
-    CG_DEBUG("PhotonPhoton2FF:prepare") << "Incoming beams: mA = " << mA() << " GeV/mB = " << mB() << " GeV.\n\t"
-                                        << "Produced particles: " << central() << ".\n\t"
-                                        << "ME computation method: " << static_cast<int>(method_) << ".";
+    CG_DEBUG("ColourlessColourless2FF:prepare")
+        << "Incoming beams: mA = " << mA() << " GeV/mB = " << mB() << " GeV.\n\t"
+        << "Produced particles: " << central() << ".\n\t"
+        << "ME computation method: " << static_cast<int>(method_) << ".";
     // constrain central particles cuts
     if (!kinematics().cuts().central.pt_diff.valid())
       kinematics().cuts().central.pt_diff = {0., 50.};
@@ -76,7 +79,7 @@ private:
     switch (method_) {
       case Mode::onShell: {
         const double s_hat = shat(), t_hat = that(), u_hat = uhat();  // buffer Mandelstam variables
-        CG_DEBUG_LOOP("PhotonPhoton2FF:onShell") << "that: " << t_hat << ", uhat: " << u_hat << ".";
+        CG_DEBUG_LOOP("ColourlessColourless2FF:onShell") << "that: " << t_hat << ", uhat: " << u_hat << ".";
 
         if (t_hat == mx12_ || u_hat == mx12_)
           return 0.;
@@ -98,7 +101,8 @@ private:
       case Mode::helicity:
         return helicityME();
       default:
-        throw CG_FATAL("PhotonPhoton2FF") << "Invalid ME calculation method (" << static_cast<int>(method_) << ")!";
+        throw CG_FATAL("ColourlessColourless2FF")
+            << "Invalid ME calculation method (" << static_cast<int>(method_) << ")!";
     }
   }
   double phiMatrixElement(
@@ -129,4 +133,4 @@ private:
             (osp_.term_lt * 4. * zpm * (zp - zm) * phi_0 * dot));
   }
 };
-REGISTER_PROCESS("pptoff", PhotonPhoton2FF);
+REGISTER_PROCESS("pptoff", ColourlessColourless2FF);

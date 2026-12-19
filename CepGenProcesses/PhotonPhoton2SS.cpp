@@ -19,27 +19,28 @@
 #include "CepGen/Core/Exception.h"
 #include "CepGen/HelicityAmplitudes/HelicityAmplitudes.h"
 #include "CepGen/Modules/ProcessFactory.h"
+#include "CepGen/Physics/Constants.h"
 #include "CepGen/Physics/PDG.h"
 #include "CepGen/Utils/Math.h"
 #include "CepGen/Utils/RandomGenerator.h"
-#include "PhotonPhoton2Pair.h"
+#include "ColourlessColourless2Pair.h"
 
 using namespace cepgen;
 using namespace std::string_literals;
 
 /// Compute the matrix element for a CE \f$\gamma\gamma\rightarrow S^+S^-\f$ process, with \f$S\f$ a charged scalar
-class PhotonPhoton2SS final : public cepgen::proc::PhotonPhoton2Pair {
+class PhotonPhoton2SS final : public cepgen::proc::ColourlessColourless2Pair {
 public:
   explicit PhotonPhoton2SS(const ParametersList& params)
-      : PhotonPhoton2Pair(params,
-                          PolarisationState{PolarisationState::Mode::LL},
-                          spdgids_t{+static_cast<spdgid_t>(params.get<ParticleProperties>("pair").pdgid),
-                                    -static_cast<spdgid_t>(params.get<ParticleProperties>("pair").pdgid)}) {}
+      : ColourlessColourless2Pair(params,
+                                  PolarisationState{PolarisationState::Mode::LL},
+                                  spdgids_t{+static_cast<spdgid_t>(params.get<ParticleProperties>("pair").pdgid),
+                                            -static_cast<spdgid_t>(params.get<ParticleProperties>("pair").pdgid)}) {}
 
   proc::ProcessPtr clone() const override { return std::make_unique<PhotonPhoton2SS>(parameters()); }
 
   static ParametersDescription description() {
-    auto desc = PhotonPhoton2Pair::description();
+    auto desc = ColourlessColourless2Pair::description();
     desc.setDescription("γγ → S⁺S⁻ (charged scalars pair, e.g. sleptons)");
     desc.addAs<int, pdgid_t>("pair", PDG::piPlus)
         .setDescription("type of central charged scalar emitted (must be defined in the PDG library)");
@@ -50,7 +51,7 @@ public:
 
 private:
   void prepareFactorisedPhaseSpace() override {
-    PhotonPhoton2Pair::prepareFactorisedPhaseSpace();
+    ColourlessColourless2Pair::prepareFactorisedPhaseSpace();
     const auto& cs_prop = PDG::get()(central().at(0));
     if (cs_prop.fermion())
       throw CG_FATAL("PhotonPhoton2SS:prepare")
@@ -82,7 +83,8 @@ private:
         if (!utils::positive(d))
           return 0.;
         const auto q = std::sqrt(std::fabs(t_hat));  // t-hat negative in region of interest
-        const auto prefactor = colour_factor_ * kFourPi * kFourPi * qx2_ * qx2_ * alphaEM(q) * alphaEM(q);
+        const auto prefactor =
+            colour_factor_ * constants::FOUR_PI * constants::FOUR_PI * qx2_ * qx2_ * alphaEM(q) * alphaEM(q);
         if (!utils::positive(prefactor))
           return 0.;
 

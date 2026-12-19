@@ -26,23 +26,23 @@
 #include "CepGen/Physics/PDG.h"
 #include "CepGen/Utils/Math.h"
 #include "CepGen/Utils/RandomGenerator.h"
-#include "PhotonPhoton2Pair.h"
+#include "ColourlessColourless2Pair.h"
 
 using namespace cepgen;
 
 /// \brief Compute the matrix element for a CE \f$\gamma\gamma\rightarrow W^+W^-\f$ process using \f$k_{\rm T}\f$-factorization approach
 /// \note The full theoretical description of this process definition may be found in \cite Luszczak:2018ntp.
-class PhotonPhoton2WW final : public proc::PhotonPhoton2Pair {
+class PhotonPhoton2WW final : public proc::ColourlessColourless2Pair {
 public:
   explicit PhotonPhoton2WW(const ParametersList& params)
-      : PhotonPhoton2Pair(params,
-                          PolarisationState{polarisationParameters(params)},
-                          {static_cast<spdgid_t>(PDG::W), -static_cast<spdgid_t>(PDG::W)}) {}
+      : ColourlessColourless2Pair(params,
+                                  PolarisationState{polarisationParameters(params)},
+                                  {static_cast<spdgid_t>(PDG::W), -static_cast<spdgid_t>(PDG::W)}) {}
 
   proc::ProcessPtr clone() const override { return std::make_unique<PhotonPhoton2WW>(parameters()); }
 
   static ParametersDescription description() {
-    auto desc = PhotonPhoton2Pair::description();
+    auto desc = ColourlessColourless2Pair::description();
     desc.setDescription("γγ → W⁺W¯");
     desc.addAs<int, pdgid_t>("pair", PDG::W).setDescription("type of central particles emitted");
     desc.add("ktFactorised", true);
@@ -63,7 +63,7 @@ private:
                                        << "Please update your steering.";
       method_ = Mode::helicity;
     }
-    PhotonPhoton2Pair::prepareFactorisedPhaseSpace();
+    ColourlessColourless2Pair::prepareFactorisedPhaseSpace();
     if (method_ == Mode::helicity) {  // invalid steering fails at initialisation
       if (!amplitudes_->hasAAWW())
         throw CG_FATAL("PhotonPhoton2WW:prepare")

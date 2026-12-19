@@ -24,20 +24,20 @@
 #include "CepGen/Physics/PDG.h"
 #include "CepGen/Utils/Math.h"
 #include "CepGen/Utils/RandomGenerator.h"
-#include "PhotonPhoton2Pair.h"
+#include "ColourlessColourless2Pair.h"
 
 using namespace cepgen;
 
 /// \brief Compute the matrix element for a CE \f$\gamma\gamma\rightarrow ZZ\f$ process using \f$k_{\rm T}\f$-factorization approach
-class PhotonPhoton2ZZ final : public proc::PhotonPhoton2Pair {
+class PhotonPhoton2ZZ final : public proc::ColourlessColourless2Pair {
 public:
   explicit PhotonPhoton2ZZ(const ParametersList& params)
-      : PhotonPhoton2Pair(params, PolarisationState{polarisationParameters(params)}, {PDG::Z, PDG::Z}) {}
+      : ColourlessColourless2Pair(params, PolarisationState{polarisationParameters(params)}, {PDG::Z, PDG::Z}) {}
 
   proc::ProcessPtr clone() const override { return std::make_unique<PhotonPhoton2ZZ>(parameters()); }
 
   static ParametersDescription description() {
-    auto desc = PhotonPhoton2Pair::description();
+    auto desc = ColourlessColourless2Pair::description();
     desc.setDescription("γγ → ZZ (anomalous couplings only)");
     desc.addAs<int, pdgid_t>("pair", PDG::Z).setDescription("type of central particles emitted");
     desc.add("ktFactorised", true);
@@ -57,7 +57,7 @@ private:
                                        << "Please update your steering.";
       method_ = Mode::helicity;
     }
-    PhotonPhoton2Pair::prepareFactorisedPhaseSpace();
+    ColourlessColourless2Pair::prepareFactorisedPhaseSpace();
     if (method_ == Mode::helicity) {  // invalid steering fails at initialisation
       if (!amplitudes_->hasAAZZ())
         throw CG_FATAL("PhotonPhoton2ZZ:prepare")

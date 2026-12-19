@@ -22,28 +22,29 @@
 #include "CepGen/Event/Event.h"
 #include "CepGen/HelicityAmplitudes/HelicityAmplitudes.h"
 #include "CepGen/PartonFluxes/PartonFlux.h"
+#include "CepGen/Physics/Constants.h"
 #include "CepGen/Physics/PDG.h"
 #include "CepGen/Physics/Utils.h"
 #include "CepGen/Process/FactorisedProcess.h"
 #include "CepGen/Utils/Math.h"
 #include "CepGen/Utils/RandomGenerator.h"
-#include "PhotonPhoton2Pair.h"
+#include "ColourlessColourless2Pair.h"
 
 using namespace cepgen;
 using namespace cepgen::proc;
 using namespace std::string_literals;
 
-PhotonPhoton2Pair::PhotonPhoton2Pair(const ParametersList& params,
-                                     const PolarisationState& polarisation,
-                                     const spdgids_t& central)
+ColourlessColourless2Pair::ColourlessColourless2Pair(const ParametersList& params,
+                                                     const PolarisationState& polarisation,
+                                                     const spdgids_t& central)
     : cepgen::proc::FactorisedProcess(params, central),
       osp_(steer<ParametersList>("offShellParameters")),
       polarisation_state_(polarisation),
       method_(steerAs<int, Mode>("method")) {}
 
-ParametersDescription PhotonPhoton2Pair::description() {
+ParametersDescription ColourlessColourless2Pair::description() {
   auto desc = FactorisedProcess::description();
-  desc.setDescription("γγ → XXbar");
+  desc.setDescription("colourless colourless → XXbar");
   desc.addAs<int, pdgid_t>("pair", PDG::muon).setDescription("type of central particles emitted");
   desc.addAs<int, Mode>("method", Mode::offShell)
       .setDescription("Matrix element computation method")
@@ -56,18 +57,18 @@ ParametersDescription PhotonPhoton2Pair::description() {
   return desc;
 }
 
-void PhotonPhoton2Pair::prepareFactorisedPhaseSpace() {
+void ColourlessColourless2Pair::prepareFactorisedPhaseSpace() {
   if (method_ == Mode::offShell && !partonsKtFactorised())
-    throw CG_FATAL("PhotonPhoton2Pair:prepare")
-        << "Off-shell matrix element only defined for factorised process with partons kt.";
+    throw CG_FATAL("ColourlessColourless2Pair:prepare")
+        << "Off-shell matrix element only defined for factorised process with colourless initiators kt.";
   const auto cs_prop = PDG::get()(central().at(0));
-  // define central particle properties and couplings with partons
+  // define central particle properties and couplings with colourless initiators
   if (method_ == Mode::helicity)
     amplitudes_ = amplitudes::HelicityAmplitudesFactory::get().build(steer<ParametersList>("model"));
   mx12_ = cs_prop.mass * cs_prop.mass;
   mx22_ = std::pow(PDG::get()(central().at(central().size() > 1 ? 1 : 0)).mass, 2);
   if (method_ != Mode::helicity && mx12_ != mx22_)
-    throw CG_FATAL("PhotonPhoton2Pair:prepare")
+    throw CG_FATAL("ColourlessColourless2Pair:prepare")
         << "Central particles of different masses are only supported by the helicity "
            "amplitudes method (method 2).";
   qx2_ = std::pow(cs_prop.integerCharge() * (1. / 3), 2);
@@ -75,22 +76,24 @@ void PhotonPhoton2Pair::prepareFactorisedPhaseSpace() {
     switch (const auto parton_id = partonSampler(side).flux().partonPdgId()) {
       case PDG::gluon: {
         if (cs_prop.colours == 0)
-          throw CG_FATAL("PhotonPhoton2Pair:prepare") << "Invalid fermion type for gluon coupling. Should be a quark.";
-        return [this](double q) { return kFourPi * 0.5 * alphaS(q); };
+          throw CG_FATAL("ColourlessColourless2Pair:prepare")
+              << "Invalid fermion type for gluon coupling. Should be a quark.";
+        return [this](double q) { return constants::FOUR_PI * 0.5 * alphaS(q); };
       }
       case PDG::photon:
-        return [this](double q) { return kFourPi * qx2_ * alphaEM(q); };
+        return [this](double q) { return constants::FOUR_PI * qx2_ * alphaEM(q); };
       case PDG::pomeron: {
         if (cs_prop.colours == 0)
-          throw CG_FATAL("PhotonPhoton2Pair:prepare")
+          throw CG_FATAL("ColourlessColourless2Pair:prepare")
               << "Invalid fermion type for pomeron coupling. Should be a quark.";
         if (method_ != Mode::offShell)
-          throw CG_FATAL("PhotonPhoton2Pair:prepare")
+          throw CG_FATAL("ColourlessColourless2Pair:prepare")
               << "Pomeron-initiated modes are only defined for the off-shell matrix element.";
         return [this, side](double /*no scale dependence*/) { return partonSampler(side).flux().beta2(0.); };
       }
       default:
-        throw CG_FATAL("PhotonPhoton2Pair:prepare") << "Unsupported parton id: '" << parton_id << "'.";
+        throw CG_FATAL("ColourlessColourless2Pair:prepare")
+            << "Unsupported colourless initiator id: '" << parton_id << "'.";
     }
   };
   g_part1_ = generate_coupling(PartonSampler::Side::positive);
@@ -117,7 +120,7 @@ void PhotonPhoton2Pair::prepareFactorisedPhaseSpace() {
                        : 1.;
 }
 
-double PhotonPhoton2Pair::pomeronFF(double virtuality2) const {
+double ColourlessColourless2Pair::pomeronFF(double virtuality2) const {
   auto ff = 1.;
   for (const auto* flux : pomeron_fluxes_) {
     const auto beta2_0 = flux->beta2(0.);
@@ -126,7 +129,7 @@ double PhotonPhoton2Pair::pomeronFF(double virtuality2) const {
   return ff;
 }
 
-double PhotonPhoton2Pair::offShellME() const {
+double ColourlessColourless2Pair::offShellME() const {
   if (q1().pt2() == 0. || q2().pt2() == 0)  // only works for kt-factorised case
     return 0.;
   const auto mt1 = pc(0).massT(), mt2 = pc(1).massT();  // transverse masses
@@ -159,14 +162,14 @@ double PhotonPhoton2Pair::offShellME() const {
   return 0.;
 }
 
-bool PhotonPhoton2Pair::aboveThreshold(double s_hat) const {
+bool ColourlessColourless2Pair::aboveThreshold(double s_hat) const {
   return s_hat > std::pow(std::sqrt(mx12_) + std::sqrt(mx22_), 2);
 }
 
-double PhotonPhoton2Pair::helicityME() const {
-  if (!partonsKtFactorised())  // no photon kT: no preferred photon polarisation direction
+double ColourlessColourless2Pair::helicityME() const {
+  if (!partonsKtFactorised())  // no colourless initiator kT: no preferred colourless particle polarisation direction
     return unpolarisedHelicityME();
-  // off-shell matrix element built from the on-shell γγ → f f̄ helicity amplitudes, with the incoming photons
+  // off-shell matrix element built from the on-shell γγ → f f̄ helicity amplitudes, with the colourless initiators
   // polarised along their respective transverse momenta (see e.g. \cite Luszczak:2018ntp for the γγ → W⁺W⁻ case)
   if (q1().pt2() == 0. || q2().pt2() == 0.)
     return 0.;
@@ -196,9 +199,9 @@ double PhotonPhoton2Pair::helicityME() const {
   return 0.;
 }
 
-double PhotonPhoton2Pair::unpolarisedHelicityME() const {
-  // collinear (on-shell, unpolarised) photons: the squared helicity amplitudes are averaged over the four incoming
-  // photon helicity combinations (a basis-independent unpolarised limit of the linear-polarisation sum used for the kT case)
+double ColourlessColourless2Pair::unpolarisedHelicityME() const {
+  // collinear (on-shell, unpolarised) colourless particles: the squared helicity amplitudes are averaged over the four incoming
+  // colourless particle helicity combinations (a basis-independent unpolarised limit of the linear-polarisation sum used for the kT case)
   const auto s_hat = shat();
   if (!aboveThreshold(s_hat))
     return 0.;
@@ -214,19 +217,20 @@ double PhotonPhoton2Pair::unpolarisedHelicityME() const {
   amat2 /= 4. * s_hat * s_hat;
   if (!utils::positive(amat2))
     return 0.;
-  // photon scale for the (possibly running) couplings of the QED models: same convention as the on-shell method 0
+  // colourless particle scale for the (possibly running) couplings of the QED models: same convention as the on-shell method 0
   const auto q = std::sqrt(std::fabs(t_hat));
   if (const auto prefactor = helicityPrefactor(q, q); utils::positive(prefactor))
     return prefactor * amat2;
   return 0.;
 }
 
-double PhotonPhoton2Pair::helicityPrefactor(double q1, double q2) const {
-  return colour_factor_ * kFourPi * kFourPi * qx2_ * qx2_ * alphaEM(q1) * alphaEM(q2);
+double ColourlessColourless2Pair::helicityPrefactor(double q1, double q2) const {
+  return colour_factor_ * constants::FOUR_PI * constants::FOUR_PI * qx2_ * qx2_ * alphaEM(q1) * alphaEM(q2);
 }
 
 /// Parameters for the off-shell matrix element
-PhotonPhoton2Pair::OffShellParameters::OffShellParameters(const ParametersList& params) : SteeredObject(params) {
+ColourlessColourless2Pair::OffShellParameters::OffShellParameters(const ParametersList& params)
+    : SteeredObject(params) {
   (*this)
       .add("mat1"s, mat1)
       .add("mat2"s, mat2)
@@ -236,10 +240,10 @@ PhotonPhoton2Pair::OffShellParameters::OffShellParameters(const ParametersList& 
       .add("termtt"s, term_tt2);
 }
 
-ParametersDescription PhotonPhoton2Pair::OffShellParameters::description() {
+ParametersDescription ColourlessColourless2Pair::OffShellParameters::description() {
   auto desc = ParametersDescription();
-  desc.add("mat1"s, 1).setDescription("symmetry factor for the first incoming photon");
-  desc.add("mat2"s, 1).setDescription("symmetry factor for the second incoming photon");
+  desc.add("mat1"s, 1).setDescription("symmetry factor for the first colourless initiator");
+  desc.add("mat2"s, 1).setDescription("symmetry factor for the second colourless initiator");
   desc.add("termLL"s, 1).setDescription("fully longitudinal relative weight");
   desc.add("termLT"s, 1).setDescription("cross-polarisation relative weight");
   desc.add("termTT"s, 1).setDescription("fully transverse relative weight");
