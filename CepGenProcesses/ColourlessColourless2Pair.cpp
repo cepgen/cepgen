@@ -21,6 +21,7 @@
 #include "CepGen/Core/Exception.h"
 #include "CepGen/Event/Event.h"
 #include "CepGen/HelicityAmplitudes/HelicityAmplitudes.h"
+#include "CepGen/PartonFluxes/PartonFlux.h"
 #include "CepGen/Physics/Constants.h"
 #include "CepGen/Physics/PDG.h"
 #include "CepGen/Physics/Utils.h"
@@ -71,8 +72,8 @@ void ColourlessColourless2Pair::prepareFactorisedPhaseSpace() {
         << "Central particles of different masses are only supported by the helicity "
            "amplitudes method (method 2).";
   qx2_ = std::pow(cs_prop.integerCharge() * (1. / 3), 2);
-  const auto generate_coupling = [this, &cs_prop](const pdgid_t& parton_id) -> std::function<double(double)> {
-    switch (parton_id) {
+  const auto generate_coupling = [this, &cs_prop](PartonSampler::Side side) -> std::function<double(double)> {
+    switch (const auto parton_id = partonSampler(side).flux().partonPdgId()) {
       case PDG::gluon: {
         if (cs_prop.colours == 0)
           throw CG_FATAL("ColourlessColourless2Pair:prepare")
@@ -81,19 +82,51 @@ void ColourlessColourless2Pair::prepareFactorisedPhaseSpace() {
       }
       case PDG::photon:
         return [this](double q) { return constants::FOUR_PI * qx2_ * alphaEM(q); };
+      case PDG::pomeron: {
+        if (cs_prop.colours == 0)
+          throw CG_FATAL("ColourlessColourless2Pair:prepare")
+              << "Invalid fermion type for pomeron coupling. Should be a quark.";
+        if (method_ != Mode::offShell)
+          throw CG_FATAL("ColourlessColourless2Pair:prepare")
+              << "Pomeron-initiated modes are only defined for the off-shell matrix element.";
+        return [this, side](double /*no scale dependence*/) { return partonSampler(side).flux().beta2(0.); };
+      }
       default:
         throw CG_FATAL("ColourlessColourless2Pair:prepare")
             << "Unsupported colourless initiator id: '" << parton_id << "'.";
     }
   };
-  const auto parton1_id = event().oneWithRole(Particle::Role::Parton1).pdgId(),
-             parton2_id = event().oneWithRole(Particle::Role::Parton2).pdgId();
-  g_part1_ = generate_coupling(parton1_id);
-  g_part2_ = generate_coupling(parton2_id);
-  // sum over final-state colours for colour-neutral (photon-photon) initial states
+  g_part1_ = generate_coupling(PartonSampler::Side::positive);
+  g_part2_ = generate_coupling(PartonSampler::Side::negative);
+  // pomeron-quark vertex form factors: one factor per pomeron leg for each off-shell internal quark line
+  pomeron_fluxes_.clear();
+  for (const auto& side : {PartonSampler::Side::positive, PartonSampler::Side::negative})
+    if (const auto& flux = partonSampler(side).flux(); flux.partonPdgId() == PDG::pomeron)
+      pomeron_fluxes_.emplace_back(&flux);
+  antiquark_sign_ = -1.;
+  mat1_weight_ = 0.5 * osp_.mat1, mat2_weight_ = 0.5 * osp_.mat2;
+  if (pomeron_fluxes_.size() == 1) {  // C=+1 pomeron exchanged between the proton and the pair the photon splits into
+    antiquark_sign_ = +1.;
+    const auto weight = mat1_weight_ + mat2_weight_;
+    const auto photon_on_positive_side = partons().at(0) != PDG::pomeron;
+    mat1_weight_ = photon_on_positive_side ? weight : 0., mat2_weight_ = photon_on_positive_side ? 0. : weight;
+  }
+  // sum over final-state colours for colour-neutral (photon/pomeron) initial states
   // (colour factor already accounted for in coupling for gluon-induced processes)
-  colour_factor_ =
-      (parton1_id == PDG::photon && parton2_id == PDG::photon && cs_prop.colours > 0) ? cs_prop.colours : 1.;
+  const auto colour_singlet = [](pdgid_t id) { return id == PDG::photon || id == PDG::pomeron; };
+  colour_factor_ = (colour_singlet(event().oneWithRole(Particle::Role::Parton1).pdgId()) &&
+                    colour_singlet(event().oneWithRole(Particle::Role::Parton2).pdgId()) && cs_prop.colours > 0)
+                       ? cs_prop.colours
+                       : 1.;
+}
+
+double ColourlessColourless2Pair::pomeronFF(double virtuality2) const {
+  auto ff = 1.;
+  for (const auto* flux : pomeron_fluxes_) {
+    const auto beta2_0 = flux->beta2(0.);
+    ff *= beta2_0 > 0. ? std::sqrt(flux->beta2(virtuality2) / beta2_0) : 0.;
+  }
+  return ff;
 }
 
 double ColourlessColourless2Pair::offShellME() const {
@@ -117,7 +150,7 @@ double ColourlessColourless2Pair::offShellME() const {
   const auto amat2_2 = phiMatrixElement(zp_2, zm_2, q2_2, q2(), q1().transverse());
 
   //--- symmetrisation
-  const auto amat2 = 0.5 * (osp_.mat1 * amat2_1 + osp_.mat2 * amat2_2);
+  const auto amat2 = mat1_weight_ * amat2_1 + mat2_weight_ * amat2_2;
   if (!utils::positive(amat2))
     return 0.;
 
