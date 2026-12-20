@@ -232,12 +232,12 @@ double ColourlessColourless2Pair::helicityPrefactor(double q1, double q2) const 
 ColourlessColourless2Pair::OffShellParameters::OffShellParameters(const ParametersList& params)
     : SteeredObject(params) {
   (*this)
-      .add("mat1"s, mat1)
-      .add("mat2"s, mat2)
-      .add("termLL"s, term_ll)
-      .add("termLT"s, term_lt)
-      .add("termTT"s, term_tt1)
-      .add("termtt"s, term_tt2);
+      .add("mat1"s, &OffShellParameters::mat1)
+      .add("mat2"s, &OffShellParameters::mat2)
+      .add("termLL"s, &OffShellParameters::term_ll)
+      .add("termLT"s, &OffShellParameters::term_lt)
+      .add("termTT"s, &OffShellParameters::term_tt1)
+      .add("termtt"s, &OffShellParameters::term_tt2);
 }
 
 ParametersDescription ColourlessColourless2Pair::OffShellParameters::description() {

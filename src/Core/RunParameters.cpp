@@ -302,12 +302,12 @@ namespace cepgen {
 
 RunParameters::Generation::Generation(const ParametersList& params) : SteeredObject(params) {
   (*this)
-      .add("maxgen"s, max_gen_)
-      .add("printEvery"s, gen_print_every_)
-      .add("targetLumi"s, target_lumi_)
-      .add("symmetrise"s, symmetrise_)
-      .add("numThreads"s, num_threads_)
-      .add("numPoints"s, num_points_);
+      .add("maxgen"s, &Generation::max_gen_)
+      .add("printEvery"s, &Generation::gen_print_every_)
+      .add("targetLumi"s, &Generation::target_lumi_)
+      .add("symmetrise"s, &Generation::symmetrise_)
+      .add("numThreads"s, &Generation::num_threads_)
+      .add("numPoints"s, &Generation::num_points_);
 }
 
 ParametersDescription RunParameters::Generation::description() {

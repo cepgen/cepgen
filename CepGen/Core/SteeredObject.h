@@ -53,7 +53,7 @@ namespace cepgen {
     inline const ParametersList& parameters() const override {
 #define __TYPE_ENUM(type, map_name) \
   for (const auto& kv : map_name)   \
-    params_.set(kv.first, kv.second);
+    params_.set(kv.first, self().*kv.second);
       REGISTER_STEERED_OBJECT_CONTENT_TYPE
 #undef __TYPE_ENUM
       return Steerable::parameters();
@@ -64,7 +64,7 @@ namespace cepgen {
       Steerable::setParameters(params);
 #define __TYPE_ENUM(type, map_name) \
   for (const auto& kv : map_name)   \
-    params_.fill(kv.first, kv.second);
+    params_.fill(kv.first, self().*kv.second);
       REGISTER_STEERED_OBJECT_CONTENT_TYPE
 #undef __TYPE_ENUM
     }
@@ -80,17 +80,19 @@ namespace cepgen {
       setParameters(params);
     }
 
-#define __TYPE_ENUM(type, map_name)                              \
-  inline SteeredObject& add(const std::string& key, type& var) { \
-    map_name.insert({key, var});                                 \
-    map_name.at(key) = params_.operator[]<type>(key);            \
-    return *this;                                                \
+#define __TYPE_ENUM(type, map_name)                                     \
+  inline SteeredObject& add(const std::string& key, type T::*member) { \
+    map_name[key] = member;                                             \
+    self().*member = params_.operator[]<type>(key);                     \
+    return *this;                                                       \
   }
     REGISTER_STEERED_OBJECT_CONTENT_TYPE
 #undef __TYPE_ENUM
 
   private:
-#define __TYPE_ENUM(type, map_name) std::unordered_map<std::string, type&> map_name;
+    inline T& self() { return static_cast<T&>(*this); }
+    inline const T& self() const { return static_cast<const T&>(*this); }
+#define __TYPE_ENUM(type, map_name) std::unordered_map<std::string, type T::*> map_name;
     REGISTER_STEERED_OBJECT_CONTENT_TYPE
 #undef __TYPE_ENUM
   };

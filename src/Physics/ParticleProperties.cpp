@@ -28,14 +28,14 @@ using namespace std::string_literals;
 
 ParticleProperties::ParticleProperties(const ParametersList& params) : SteeredObject(params) {
   charges.reserve(4);
-  add("pdgid"s, pdgid)
-      .add("name", name)
-      .add("description", human_name)
-      .add("colours", colours)
-      .add("mass", mass)
-      .add("width", width)
-      .add("charges", charges)
-      .add("spin", spin);
+  add("pdgid"s, &ParticleProperties::pdgid)
+      .add("name", &ParticleProperties::name)
+      .add("description", &ParticleProperties::human_name)
+      .add("colours", &ParticleProperties::colours)
+      .add("mass", &ParticleProperties::mass)
+      .add("width", &ParticleProperties::width)
+      .add("charges", &ParticleProperties::charges)
+      .add("spin", &ParticleProperties::spin);
   if (hasSpin() && std::fabs(2. * spin - std::round(2. * spin)) > 1.e-9)
     throw CG_ERROR("ParticleProperties") << "Invalid spin for particle '" << name << "': " << spin
                                          << ". It must be a multiple of 1/2.";

@@ -13,7 +13,12 @@ int main(int argc, char* argv[]) {
 
   struct TestContainer : cepgen::SteeredObject<TestContainer> {
     explicit TestContainer() {
-      (*this).add("foo", foo).add("bar", bar).add("baz", baz).add("bat", bat).add("ban", ban);
+      (*this)
+          .add("foo", &TestContainer::foo)
+          .add("bar", &TestContainer::bar)
+          .add("baz", &TestContainer::baz)
+          .add("bat", &TestContainer::bat)
+          .add("ban", &TestContainer::ban);
     }
     static cepgen::ParametersDescription description() {
       auto desc = cepgen::ParametersDescription();

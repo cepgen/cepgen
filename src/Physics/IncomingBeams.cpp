@@ -42,7 +42,7 @@ namespace {
 }  // namespace
 
 IncomingBeams::IncomingBeams(const ParametersList& params) : SteeredObject(params) {
-  add("structureFunctions", strfun_);
+  add("structureFunctions", &IncomingBeams::strfun_);
 }
 
 void IncomingBeams::setParameters(const ParametersList& params) {
