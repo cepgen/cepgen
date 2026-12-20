@@ -1,6 +1,6 @@
 /*
  *  CepGen: a central exclusive processes event generator
- *  Copyright (C) 2021-2024  Laurent Forthomme
+ *  Copyright (C) 2021-2026  Laurent Forthomme
  *
  *  This program is free software: you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -81,7 +81,7 @@ namespace cepgen {
     }
 
 #define __TYPE_ENUM(type, map_name)                                     \
-  inline SteeredObject& add(const std::string& key, type T::*member) { \
+  inline SteeredObject& add(const std::string& key, type T::* member) { \
     map_name[key] = member;                                             \
     self().*member = params_.operator[]<type>(key);                     \
     return *this;                                                       \
@@ -90,8 +90,10 @@ namespace cepgen {
 #undef __TYPE_ENUM
 
   private:
-    inline T& self() { return static_cast<T&>(*this); }
-    inline const T& self() const { return static_cast<const T&>(*this); }
+    // C-style casts on purpose: unlike static_cast, they also reach T when it inherits from SteeredObject<T>
+    // privately (e.g. `class Environment : SteeredObject<Environment>`)
+    inline T& self() { return (T&)(*this); }
+    inline const T& self() const { return (const T&)(*this); }
 #define __TYPE_ENUM(type, map_name) std::unordered_map<std::string, type T::*> map_name;
     REGISTER_STEERED_OBJECT_CONTENT_TYPE
 #undef __TYPE_ENUM
