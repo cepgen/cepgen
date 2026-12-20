@@ -47,6 +47,7 @@ namespace cepgen {
     /// Set the beam particle PDG id
     inline Beam& setIntegerPdgId(spdgid_t pdg) {
       pdg_id_ = pdg;
+      params_.set<int>("pdgId", static_cast<int>(pdg));  // keep parameters() in sync
       return *this;
     }
 
@@ -54,6 +55,7 @@ namespace cepgen {
     /// Set the beam particle 4-momentum
     inline Beam& setMomentum(const Momentum& mom) {
       momentum_ = mom;
+      params_.set<double>("pz", mom.pz());  // keep parameters() in sync
       return *this;
     }
 
