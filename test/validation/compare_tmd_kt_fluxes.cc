@@ -175,6 +175,21 @@ int main(int argc, char* argv[]) {
     return integrateLog([&](double kt2) { return phi_budnev_el(x, kt2); }, kt2min, mu * mu, num_kt);
   };
 
+  {  //--- check the set actually holds a photon density
+    bool has_photon = false;
+    for (const auto& x : {1.e-3, 1.e-2, 1.e-1})
+      for (const auto& kt2 : {1., 10., 100.})
+        has_photon |= phi_tmd(x, kt2, 100.) > 0.;
+    if (!has_photon) {
+      CG_WARNING("compare_tmd_kt_fluxes")
+          << "The TMDlib set '" << tmd->parameters().get<string>("set")
+          << "' returns no photon density (probed at mu = 100 GeV); it is most likely a "
+             "pure QCD set. Use a set with QED evolution, e.g. "
+             "'PB-NLO+QED-HERAI+II-set2'.";
+      return 1;
+    }
+  }
+
   //--- plotting helpers
   auto drawer_params = cepgen::ParametersList();
   if (plotter == "root")
