@@ -27,11 +27,10 @@
 #include <CepGen/Physics/PDG.h>
 #include <CepGen/StructureFunctions/Parameterisation.h>
 #include <CepGen/StructureFunctions/SigmaRatio.h>
-#include <pybind11/stl.h>
 
 #include <sstream>
 
-#include "CepGenPython/PythonUtils.h"
+#include "CepGenPython/Types.h"
 
 namespace py = pybind11;
 
@@ -40,16 +39,18 @@ namespace {
   template <typename T>
   using singleton_class = py::class_<T, std::unique_ptr<T, py::nodelete> >;
 
+  /// Convert a Python dictionary into a parameters list, keeping track of the ranges to allow for a two-way conversion
+  cepgen::ParametersList parameters(const py::dict& dict) {
+    return cepgen::python::dictToParametersList(dict, /* pairs_as_limits= */ true);
+  }
+
   template <typename Factory, typename Key>
   singleton_class<Factory> expose_factory(py::module_& module, const char* name, const char* description) {
     singleton_class<Factory> factory(module, name, description);
     factory.def_static("build", [](const Key& mod) { return Factory::get().build(mod); })
         .def_static("build",
-                    [](const Key& mod, const py::dict& dict) {
-                      return Factory::get().build(mod, cepgen::python::py_dict_to_plist(dict));
-                    })
-        .def_static("build",
-                    [](const py::dict& dict) { return Factory::get().build(cepgen::python::py_dict_to_plist(dict)); })
+                    [](const Key& mod, const py::dict& dict) { return Factory::get().build(mod, parameters(dict)); })
+        .def_static("build", [](const py::dict& dict) { return Factory::get().build(parameters(dict)); })
         .def_static("describe",
                     [](const Key& mod) {
                       std::ostringstream os;
@@ -78,10 +79,10 @@ PYBIND11_MODULE(pycepgen, module) {
   py::class_<cepgen::Steerable>(module, "_Steerable", "base steerable object")
       .def_property(
           "parameters",
-          [](const cepgen::Steerable& steerable) { return cepgen::python::plist_to_py_dict(steerable.parameters()); },
-          [](cepgen::Steerable& steerable, const py::dict& dict) {
-            steerable.setParameters(cepgen::python::py_dict_to_plist(dict));
+          [](const cepgen::Steerable& steerable) {
+            return cepgen::python::parametersListToDict(steerable.parameters());
           },
+          [](cepgen::Steerable& steerable, const py::dict& dict) { steerable.setParameters(parameters(dict)); },
           "Operational parameters")
       .def_property_readonly(
           "name",
