@@ -1,6 +1,6 @@
 /*
  *  CepGen: a central exclusive processes event generator
- *  Copyright (C) 2013-2025  Laurent Forthomme
+ *  Copyright (C) 2013-2026  Laurent Forthomme
  *
  *  This program is free software: you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -19,8 +19,8 @@
 #include <stdio.h>
 #include <unistd.h>
 
-#include <codecvt>
 #include <cstdint>
+#include <filesystem>
 #include <locale>
 #include <random>
 #include <unordered_set>
@@ -155,9 +155,7 @@ namespace cepgen::utils {
 
   template <>
   std::string toString(const std::wstring& str) {
-    typedef std::codecvt_utf8_utf16<wchar_t> convert_type;
-    std::wstring_convert<convert_type> converter;
-    return converter.to_bytes(str);
+    return std::filesystem::path(str).string();  // hack: handled by std::filesystem internal conversion
   }
 
   template <>
@@ -175,9 +173,7 @@ namespace cepgen::utils {
   }
 
   std::wstring toWstring(const std::string& str) {
-    typedef std::codecvt_utf8_utf16<wchar_t> convert_type;
-    std::wstring_convert<convert_type> converter;
-    return converter.from_bytes(str);
+    return std::filesystem::path(str).wstring();  // hack: handled by std::filesystem internal conversion
   }
 
   template <>
