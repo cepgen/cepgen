@@ -26,6 +26,8 @@
 #include "CepGenPython/Utils.h"
 
 namespace cepgen::python {
+  namespace py = pybind11;
+
   std::string pythonPath(const std::string& file) {
     const auto dir = fs::path{file}.remove_filename();
     if (!dir.empty()) {
@@ -65,16 +67,16 @@ namespace cepgen::python {
     return info;
   }
 
-  pybind11::module_ defineModule(const std::string& name, const std::string& code) {
+  py::module_ defineModule(const std::string& name, const std::string& code) {
     auto* module_ptr = PyImport_AddModule(name.data());  // borrowed
     if (!module_ptr)
-      throw pybind11::error_already_set();
-    auto mod = pybind11::reinterpret_borrow<pybind11::module_>(module_ptr);
-    // unlike pybind11::exec, this does not shift the line numbers quoted in the error messages
-    pybind11::module_::import("builtins").attr("exec")(code, mod.attr("__dict__"));
+      throw py::error_already_set();
+    auto mod = py::reinterpret_borrow<py::module_>(module_ptr);
+    // unlike py::exec, this does not shift the line numbers quoted in the error messages
+    py::module_::import("builtins").attr("exec")(code, mod.attr("__dict__"));
     CG_DEBUG("Python:defineModule").log([&name, &mod](auto& log) {
       log << "New '" << name << "' module initialised from Python code parsing.\n"
-          << "List of attributes: " << pybind11::str(mod.attr("__dir__")()).cast<std::string>() << ".";
+          << "List of attributes: " << py::cast<std::string>(py::str(mod.attr("__dir__")())) << ".";
     });
     return mod;
   }

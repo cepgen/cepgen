@@ -44,7 +44,8 @@ namespace cepgen::python {
   /// Is this Python object a tuple or list of one or two floats?
   PYBIND11_EXPORT bool isLimits(const pybind11::handle&);
   /// Convert a Python dictionary into a parameters list
-  PYBIND11_EXPORT ParametersList dictToParametersList(const pybind11::dict&);
+  /// \param[in] pairs_as_limits Store tuples of two floats as limits (instead of a vector of floats)?
+  PYBIND11_EXPORT ParametersList dictToParametersList(const pybind11::dict&, bool pairs_as_limits = false);
   /// Convert a parameters list into a Python dictionary
   PYBIND11_EXPORT pybind11::dict parametersListToDict(const ParametersList&);
 }  // namespace cepgen::python
@@ -58,7 +59,7 @@ namespace pybind11::detail {
     bool load(handle src, bool) {
       if (!cepgen::python::isLimits(src))
         return false;
-      const auto limits = src.cast<std::vector<double> >();
+      const auto limits = pybind11::cast<std::vector<double> >(src);
       value = limits.size() == 1 ? cepgen::Limits{limits.at(0)} : cepgen::Limits{limits.at(0), limits.at(1)};
       return true;
     }

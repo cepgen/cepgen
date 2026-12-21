@@ -75,7 +75,7 @@ Environment::Environment(const ParametersList& params) : SteeredObject(params) {
   if (start_interpreter)
     sys.attr(NUM_ENVIRONMENTS) = 1;
   else if (py::hasattr(sys, NUM_ENVIRONMENTS))
-    sys.attr(NUM_ENVIRONMENTS) = sys.attr(NUM_ENVIRONMENTS).cast<int>() + 1;
+    sys.attr(NUM_ENVIRONMENTS) = py::cast<int>(sys.attr(NUM_ENVIRONMENTS)) + 1;
 }
 
 Environment::~Environment() {
@@ -89,7 +89,7 @@ Environment::~Environment() {
     {  // all Python objects and the GIL guard have to be released before finalising the interpreter
       const py::gil_scoped_acquire gil;
       if (const auto sys = py::module_::import("sys"); py::hasattr(sys, NUM_ENVIRONMENTS)) {
-        const auto num_environments = sys.attr(NUM_ENVIRONMENTS).cast<int>() - 1;
+        const auto num_environments = py::cast<int>(sys.attr(NUM_ENVIRONMENTS)) - 1;
         sys.attr(NUM_ENVIRONMENTS) = num_environments;
         last_environment = num_environments == 0;
       }

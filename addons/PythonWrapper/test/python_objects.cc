@@ -29,7 +29,7 @@ using namespace std::string_literals;
 #define TEST_TYPE(type, object)                       \
   {                                                   \
     const auto py_obj = pybind11::cast(object);       \
-    const auto ret = py_obj.cast<type>();             \
+    const auto ret = pybind11::cast<type>(py_obj);    \
     CG_TEST_EQUAL(ret, object, std::string(#object)); \
   }
 

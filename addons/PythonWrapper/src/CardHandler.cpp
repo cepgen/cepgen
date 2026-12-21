@@ -101,32 +101,32 @@ namespace cepgen::python {
   private:
     /// Convert the imported module into a CepGen user-steered configuration parameters object
     void parseParameters(const py::module_& cfg) const {
-      for (const auto& attr : cfg.attr("__dir__")().cast<std::vector<std::string> >()) {
+      for (const auto& attr : py::cast<std::vector<std::string> >(cfg.attr("__dir__")())) {
         if (attr[0] == '_')
           continue;
         const py::object obj = cfg.attr(attr.data());
         try {
           if (py::isinstance<py::dict>(obj))
-            plist_.set(attr, obj.cast<ParametersList>());
+            plist_.set(attr, py::cast<ParametersList>(obj));
           else if (isVectorOf<py::dict>(obj))
-            plist_.set(attr, obj.cast<std::vector<ParametersList> >());
+            plist_.set(attr, py::cast<std::vector<ParametersList> >(obj));
           else if (py::isinstance<py::int_>(obj))
-            plist_.set(attr, obj.cast<int>());
+            plist_.set(attr, py::cast<int>(obj));
           else if (isVectorOf<py::int_>(obj))
-            plist_.set(attr, obj.cast<std::vector<int> >());
+            plist_.set(attr, py::cast<std::vector<int> >(obj));
           else if (py::isinstance<py::float_>(obj))
-            plist_.set(attr, obj.cast<double>());
+            plist_.set(attr, py::cast<double>(obj));
           else if (isVectorOf<py::float_>(obj))
-            plist_.set(attr, obj.cast<std::vector<double> >());
+            plist_.set(attr, py::cast<std::vector<double> >(obj));
           else if (py::isinstance<py::str>(obj) || py::isinstance<py::bytes>(obj))
-            plist_.set(attr, obj.cast<std::string>());
+            plist_.set(attr, py::cast<std::string>(obj));
           else if (isVectorOf<py::str, py::bytes>(obj))
-            plist_.set(attr, obj.cast<std::vector<std::string> >());
+            plist_.set(attr, py::cast<std::vector<std::string> >(obj));
           else if (isVector(obj, isLimits))
-            plist_.set(attr, obj.cast<std::vector<Limits> >());
+            plist_.set(attr, py::cast<std::vector<Limits> >(obj));
         } catch (const py::cast_error&) {
           throw CG_ERROR("python:CardHandler") << "Failed to convert the Python object '" << attr
-                                               << "' into a parameter: " << py::repr(obj).cast<std::string>() << ".";
+                                               << "' into a parameter: " << py::cast<std::string>(py::repr(obj)) << ".";
         }
       }
     }

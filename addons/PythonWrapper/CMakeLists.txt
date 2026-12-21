@@ -20,7 +20,7 @@ if(NOT pybind11_FOUND)
 endif()
 
 #----- build the pybind11 Python binding module
-pybind11_add_module(pycepgen NO_EXTRAS src/PythonWrapper.cpp src/PythonUtils.cpp)
+pybind11_add_module(pycepgen NO_EXTRAS src/PythonWrapper.cpp src/Types.cpp)
 target_link_libraries(pycepgen PRIVATE CepGen)
 set_target_properties(pycepgen PROPERTIES CXX_VISIBILITY_PRESET default VISIBILITY_INLINES_HIDDEN OFF)
 target_include_directories(pycepgen PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
@@ -75,7 +75,7 @@ endif()
 cepgen_test_declare_unstable(python_particle_mod)
 
 # Python tests
-if(CMAKE_BUILD_TESTS AND pybind11)
+if(CMAKE_BUILD_TESTS)
   add_test(NAME pycepgen_module
     COMMAND ${Python_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test/pycepgen_module.py)
   set_property(TEST pycepgen_module PROPERTY ENVIRONMENT

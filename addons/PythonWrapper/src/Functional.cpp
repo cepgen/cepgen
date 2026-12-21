@@ -50,7 +50,7 @@ namespace cepgen::python {
   }
 
   Functional::Functional(const py::object& obj)
-      : utils::Functional(ParametersList()), name_(obj.attr("__name__").cast<std::string>()), func_(obj) {
+      : utils::Functional(ParametersList()), name_(py::cast<std::string>(obj.attr("__name__"))), func_(obj) {
     // Python environment is not needed, as it is already assumed to be present (if a Python object is given as an argument...)
     CG_DEBUG("python:Functional") << "Functional '" << name_ << "' parsed from object.";
     parseArguments();
@@ -65,8 +65,8 @@ namespace cepgen::python {
       return;
     }
     const py::object code = func_.attr("__code__");
-    vars_ = code.attr("co_varnames").cast<std::vector<std::string> >();  // arguments, followed by local variables
-    vars_.resize(code.attr("co_argcount").cast<size_t>());
+    vars_ = py::cast<std::vector<std::string> >(code.attr("co_varnames"));  // arguments, followed by local variables
+    vars_.resize(py::cast<size_t>(code.attr("co_argcount")));
     values_.resize(vars_.size());
     CG_DEBUG("python:Functional") << "List of arguments unpacked for function '" << name_ << "': " << vars_ << ".";
   }
@@ -78,9 +78,9 @@ namespace cepgen::python {
         arguments[i] = values_.at(i);
       const py::object value = func_(*arguments);
       if (py::isinstance<py::float_>(value))
-        return value.cast<double>();
+        return py::cast<double>(value);
       if (isVectorOf<py::float_>(value)) {
-        const auto vec = value.cast<std::vector<double> >();
+        const auto vec = py::cast<std::vector<double> >(value);
         if (vec.empty())
           throw CG_ERROR("python:Functional:eval") << "Empty result vector returned from function '" << name_ << "'.";
         if (vec.size() > 1)
@@ -88,8 +88,8 @@ namespace cepgen::python {
                                           << "': " << vec.size() << ". Values: " << vec << ".";
         return vec.at(0);
       }
-      throw CG_ERROR("python:Functional:eval")
-          << "Invalid return type for function '" << name_ << "' call: " << py::repr(value).cast<std::string>() << ".";
+      throw CG_ERROR("python:Functional:eval") << "Invalid return type for function '" << name_
+                                               << "' call: " << py::cast<std::string>(py::repr(value)) << ".";
     } catch (py::error_already_set& error) {
       error.restore();
       throw PY_ERROR << "Failed to call the function '" << name_ << "' with arguments=" << values_ << ".";

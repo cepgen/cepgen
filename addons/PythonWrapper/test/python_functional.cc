@@ -54,7 +54,8 @@ int main(int argc, char* argv[]) {
     const cepgen::python::Environment env(cepgen::ParametersList{});
     const auto mod = cepgen::python::defineModule("test", "def diff(a, b):\n  c = a - b\n  return c");
     const cepgen::python::Functional diff(mod.attr("diff"));
-    CG_TEST_EQUAL(diff.arguments(), (vector<string>{"a", "b"}), "arguments of a Python function");
+    const vector<string> expected_arguments{"a", "b"};
+    CG_TEST_EQUAL(diff.arguments(), expected_arguments, "arguments of a Python function");
     CG_TEST_EQUAL(diff({3., 1.}), 2., "evaluation of a Python function");
   }
   const auto invalid_syntax = [&build]() { build("sqrt(x", {"x"}); };
