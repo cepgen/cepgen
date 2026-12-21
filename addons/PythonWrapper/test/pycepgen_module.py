@@ -37,6 +37,37 @@ class TestParametersConversion(unittest.TestCase):
             cg.StructureFunctions.build([])
 
 
+class TestBuilders(unittest.TestCase):
+    _builders = (cg.StructureFunctions, cg.SigmaRatios, cg.FormFactors, cg.KTFluxes, cg.CollinearFluxes)
+    def test_build_from_name(self):
+        for builder, name in zip(self._builders, ('SuriYennie', 'E143', 'StandardDipole', 'BudnevElastic', 'EPAFlux')):
+            with self.subTest(builder=builder.__name__):
+                self.assertIn(name, builder.modules)
+                self.assertEqual(builder.build(name).name, name)
+                self.assertEqual(builder.build(name, {}).name, name)
+    def test_build_with_parameters(self):
+        name = 'StandardDipole'
+        default = cg.FormFactors.build(name)
+        self.assertNotEqual(default.parameters['scale'], 0.5)
+        for module in (cg.FormFactors.build(name, {'scale': 0.5}),
+                       cg.FormFactors.build(name=name, params={'scale': 0.5}),
+                       cg.FormFactors.build({'mod_name': name, 'scale': 0.5})):
+            self.assertEqual(module.name, name)
+            self.assertEqual(module.parameters['scale'], 0.5)
+            self.assertNotEqual(module(1.).GE, default(1.).GE)
+    def test_describe(self):
+        for builder in self._builders:
+            for name in builder.modules:
+                with self.subTest(builder=builder.__name__, name=name):
+                    self.assertTrue(len(builder.describe(name)) > 0)
+        self.assertEqual(cg.SigmaRatios.describe(1), cg.SigmaRatios.describe('E143'))
+    def test_invalid_modules(self):  # an invalid module should not terminate the Python session
+        for builder in self._builders:
+            for module in ('invalid', '', -999, {}):
+                with self.subTest(builder=builder.__name__, module=module), self.assertRaises(RuntimeError):
+                    builder.build(module)
+
+
 class TestStructureFunctions(unittest.TestCase):
     _sf_by_name = cg.StructureFunctions.build('SuriYennie')
     _sf_by_index = cg.StructureFunctions.build(11)
