@@ -44,27 +44,54 @@ namespace {
     return cepgen::python::dictToParametersList(dict, /* pairs_as_limits= */ true);
   }
 
-  template <typename Factory, typename Key>
-  singleton_class<Factory> expose_factory(py::module_& module, const char* name, const char* description) {
-    singleton_class<Factory> factory(module, name, description);
-    factory.def_static("build", [](const Key& mod) { return Factory::get().build(mod); })
-        .def_static("build",
-                    [](const Key& mod, const py::dict& dict) { return Factory::get().build(mod, parameters(dict)); })
-        .def_static("build", [](const py::dict& dict) { return Factory::get().build(parameters(dict)); })
-        .def_static("describe",
-                    [](const Key& mod) {
-                      std::ostringstream os;
-                      os << Factory::get().describeParameters(mod);
-                      return os.str();
-                    })
-        .def_property_readonly_static("modules", [](const py::object&) { return Factory::get().modules(); });
-    return factory;
+  /// Expose the modules builder of a factory
+  template <typename Factory>
+  void expose_builder(py::module_& module, const char* name, const char* description) {
+    const auto describe = [](const auto& mod) {
+      std::ostringstream os;
+      os << Factory::get().describeParameters(mod);
+      return os.str();
+    };
+    singleton_class<Factory>(module, name, description)
+        .def_static(
+            "build",
+            [](const std::string& mod, const py::dict& params) {
+              return Factory::get().build(mod, parameters(params));
+            },
+            "Build a module from its name, and an optional set of parameters",
+            py::arg("name"),
+            py::arg("params") = py::dict())
+        .def_static(
+            "build",
+            [](int mod, const py::dict& params) { return Factory::get().build(mod, parameters(params)); },
+            "Build a module from its integer index, and an optional set of parameters",
+            py::arg("index"),
+            py::arg("params") = py::dict())
+        .def_static(
+            "build",
+            [](const py::dict& params) { return Factory::get().build(parameters(params)); },
+            "Build a module from a set of parameters, including its name (as 'mod_name')",
+            py::arg("params"))
+        .def_static(
+            "describe",
+            [describe](const std::string& mod) { return describe(mod); },
+            "Describe a module and its parameters from its name",
+            py::arg("name"))
+        .def_static(
+            "describe",
+            [describe](int mod) { return describe(mod); },
+            "Describe a module and its parameters from its integer index",
+            py::arg("index"))
+        .def_property_readonly_static(
+            "modules", [](const py::object&) { return Factory::get().modules(); }, "List of modules names");
   }
 }  // namespace
 
 /// Python interfacing module definition
 PYBIND11_MODULE(pycepgen, module) {
   cepgen::initialise();
+  // fatal errors are translated into Python exceptions, and should not terminate the Python session
+  cepgen::Exception::setFatalHandler([] {});
 
   // forward the complete message, rather than the fixed-size buffer returned by Exception::what()
   py::register_exception_translator([](std::exception_ptr exception) {
@@ -95,9 +122,8 @@ PYBIND11_MODULE(pycepgen, module) {
       .def("FL", &cepgen::strfun::Parameterisation::FL)
       .def("F1", &cepgen::strfun::Parameterisation::F1);
 
-  expose_factory<cepgen::StructureFunctionsFactory, std::string>(
-      module, "StructureFunctionsFactory", "a structure functions evaluator objects factory")
-      .def_static("build", [](int mod) { return cepgen::StructureFunctionsFactory::get().build(mod); });
+  expose_builder<cepgen::StructureFunctionsFactory>(
+      module, "StructureFunctions", "nucleon structure functions modellings builder");
 
   py::class_<cepgen::sigrat::Parameterisation, cepgen::Steerable>(
       module, "_SigmaRatio", "L/T cross section ratio modelling")
@@ -107,22 +133,21 @@ PYBIND11_MODULE(pycepgen, module) {
         return py::make_tuple(sigma_ratio, uncertainty);
       });
 
-  expose_factory<cepgen::SigmaRatiosFactory, int>(
-      module, "SigmaRatiosFactory", "a longitudinal-to-transverse cross section ratio evaluator objects factory");
+  expose_builder<cepgen::SigmaRatiosFactory>(module, "SigmaRatios", "L/T cross section ratio modellings builder");
 
   py::class_<cepgen::formfac::Parameterisation, cepgen::Steerable>(
       module, "_FormFactors", "nucleon electromagnetic form factors modelling")
       .def("__call__", &cepgen::formfac::Parameterisation::operator(), py::return_value_policy::reference_internal);
 
-  py::class_<cepgen::formfac::FormFactors>(module, "FormFactors", "nucleon electromagnetic form factors values")
+  py::class_<cepgen::formfac::FormFactors>(module, "FormFactorsValues", "nucleon electromagnetic form factors values")
       .def(py::init<>())
       .def_readonly("FE", &cepgen::formfac::FormFactors::FE, "Electric form factor")
       .def_readonly("FM", &cepgen::formfac::FormFactors::FM, "Magnetic form factor")
       .def_readonly("GE", &cepgen::formfac::FormFactors::GE, "Sachs electric form factor")
       .def_readonly("GM", &cepgen::formfac::FormFactors::GM, "Sachs magnetic form factor");
 
-  expose_factory<cepgen::FormFactorsFactory, std::string>(
-      module, "FormFactorsFactory", "an electromagnetic form factors evaluator objects factory");
+  expose_builder<cepgen::FormFactorsFactory>(
+      module, "FormFactors", "nucleon electromagnetic form factors modellings builder");
 
   py::class_<cepgen::PartonFlux, cepgen::Steerable>(module, "_PartonFlux", "generic parton flux evaluator")
       .def_property_readonly("partonPdgId", &cepgen::PartonFlux::partonPdgId)
@@ -142,16 +167,14 @@ PYBIND11_MODULE(pycepgen, module) {
       .def("fluxMX2", &cepgen::CollinearFlux::fluxMX2)
       .def("fluxQ2", &cepgen::CollinearFlux::fluxQ2);
 
-  expose_factory<cepgen::CollinearFluxFactory, std::string>(
-      module, "CollinearFluxFactory", "a collinear parton fluxes evaluator objects factory");
+  expose_builder<cepgen::CollinearFluxFactory>(module, "CollinearFluxes", "collinear parton fluxes builder");
 
   py::class_<cepgen::KTFlux, cepgen::PartonFlux>(
       module, "_KTFlux", "fractional momentum/(transverse-longitudinal) virtuality-dependent parton flux evaluator")
       .def("fluxMX2", &cepgen::KTFlux::fluxMX2)
       .def("fluxQ2", &cepgen::KTFlux::fluxQ2);
 
-  expose_factory<cepgen::KTFluxFactory, std::string>(
-      module, "KTFluxFactory", "a kt-factorised parton fluxes evaluator objects factory");
+  expose_builder<cepgen::KTFluxFactory>(module, "KTFluxes", "kt-factorised parton fluxes builder");
 
   singleton_class<cepgen::PDG>(module, "PDG", "collection of particle definitions and properties")
       .def_static("colours", [](cepgen::pdgid_t pdgid) { return cepgen::PDG::get().colours(pdgid); })

@@ -17,31 +17,31 @@ class TestPDG(unittest.TestCase):
 
 class TestParametersConversion(unittest.TestCase):
     def test_structure_functions_attributes(self):
-        plain = cg.StructureFunctionsFactory.build('SuriYennie')
+        plain = cg.StructureFunctions.build('SuriYennie')
         reference = plain.F2(0.1, 10.)
         self.assertTrue(isinstance(plain.parameters, dict))
         self.assertEqual(plain.parameters['mod_name'], 'SuriYennie')
         # build from a parameters dictionary, with or without the explicit module name
-        from_dict = cg.StructureFunctionsFactory.build({'mod_name': 'SuriYennie'})
-        from_name_dict = cg.StructureFunctionsFactory.build('SuriYennie', {})
+        from_dict = cg.StructureFunctions.build({'mod_name': 'SuriYennie'})
+        from_name_dict = cg.StructureFunctions.build('SuriYennie', {})
         self.assertEqual(from_dict.F2(0.1, 10.), reference)
         self.assertEqual(from_name_dict.F2(0.1, 10.), reference)
     def test_plain_parameters(self):
         # re-parse parameters
-        plain = cg.StructureFunctionsFactory.build('SuriYennie')
+        plain = cg.StructureFunctions.build('SuriYennie')
         plain.parameters = {'mod_name': 'SuriYennie', 'testInt': 1, 'testRange': (0.5, 1.5), 'testList': [{'a': 1}]}
         self.assertEqual(plain.parameters['testInt'], 1)
         self.assertEqual(plain.parameters['testRange'], (0.5, 1.5))
     def test_invalid_arguments(self):
         with self.assertRaises(TypeError):
-            cg.StructureFunctionsFactory.build([])
+            cg.StructureFunctions.build([])
 
 
 class TestStructureFunctions(unittest.TestCase):
-    _sf_by_name = cg.StructureFunctionsFactory.build('SuriYennie')
-    _sf_by_index = cg.StructureFunctionsFactory.build(11)
+    _sf_by_name = cg.StructureFunctions.build('SuriYennie')
+    _sf_by_index = cg.StructureFunctions.build(11)
     def test_modules_content(self):
-        self.assertTrue('SuriYennie' in cg.StructureFunctionsFactory.modules)
+        self.assertTrue('SuriYennie' in cg.StructureFunctions.modules)
     def test_sfs_by_name(self):
         self._test_sfs(self._sf_by_name)
     def test_sfs_by_index(self):
@@ -59,21 +59,23 @@ class TestStructureFunctions(unittest.TestCase):
 
 class TestSigmaRatios(unittest.TestCase):
     def test_sigma_ratios(self):
-        index = 1
-        ratio, uncertainty = cg.SigmaRatiosFactory.build(index)(0.1, 10.)
-        self.assertTrue(isinstance(cg.SigmaRatiosFactory.build(index), cg._SigmaRatio))
+        by_name, by_index = cg.SigmaRatios.build('E143'), cg.SigmaRatios.build(1)
+        ratio, uncertainty = by_name(0.1, 10.)
+        self.assertTrue(isinstance(by_name, cg._SigmaRatio))
+        self.assertEqual(by_name.name, by_index.name)
+        self.assertEqual((ratio, uncertainty), by_index(0.1, 10.))
         self.assertTrue(math.isfinite(ratio))
         self.assertTrue(math.isfinite(uncertainty))
-        self.assertTrue(cg.SigmaRatiosFactory.modules)
+        self.assertTrue(cg.SigmaRatios.modules)
 
 
 class TestFormFactors(unittest.TestCase):
     def test_has_form_factors(self):
-        self.assertTrue(len(cg.FormFactorsFactory.modules) > 0)
+        self.assertTrue(len(cg.FormFactors.modules) > 0)
     def test_form_factors(self):
-        form_factors = cg.FormFactorsFactory.build('StandardDipole')
+        form_factors = cg.FormFactors.build('StandardDipole')
         values = form_factors(1.)
-        self.assertTrue(isinstance(values, cg.FormFactors))
+        self.assertTrue(isinstance(values, cg.FormFactorsValues))
         self.assertTrue(math.isfinite(values.FE))
         self.assertTrue(values.GE > 0.)
         self.assertTrue(math.isfinite(values.FM))
@@ -82,18 +84,18 @@ class TestFormFactors(unittest.TestCase):
 
 class TestPartonFluxes(unittest.TestCase):
     def test_has_kt_parton_fluxes(self):
-        self.assertTrue(len(cg.KTFluxFactory.modules) > 0)
+        self.assertTrue(len(cg.KTFluxes.modules) > 0)
     def test_kt_parton_fluxes(self):
-        kt = cg.KTFluxFactory.build('BudnevInelastic')
+        kt = cg.KTFluxes.build('BudnevInelastic')
         self.assertTrue(isinstance(kt, cg._KTFlux))
         self.assertTrue(kt.ktFactorised)
         self.assertTrue(kt() is kt)
         self.assertTrue(math.isfinite(kt.fluxQ2(0.1, 1., 2.)))
         self.assertTrue(math.isfinite(kt.fluxMX2(0.1, 1., 2.)))
     def test_has_coll_parton_fluxes(self):
-        self.assertTrue(len(cg.CollinearFluxFactory.modules) > 0)
+        self.assertTrue(len(cg.CollinearFluxes.modules) > 0)
     def test_coll_parton_fluxes(self):
-        collinear = cg.CollinearFluxFactory.build('EPAFlux')
+        collinear = cg.CollinearFluxes.build('EPAFlux')
         self.assertTrue(isinstance(collinear, cg._CollinearFlux))
         self.assertFalse(collinear.ktFactorised)
         self.assertTrue(collinear() is collinear)
