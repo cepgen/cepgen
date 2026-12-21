@@ -233,8 +233,10 @@ void FactorisedProcess::prepareKinematics() {
   if (!kinematics().incomingBeams().negative().elastic() && !parton_samplers_.at(1)->elastic())
     defineVariable(mY2(), Mapping::square, mx_range, "Negative-z beam remnant squared mass");
   // symmetrisation of the phase space: factor 2 in Jacobian for single-dissociation
+  // (or for two different parton species, e.g. photon-pomeron, for which both orientations contribute)
   kin_prefactor_ = symmetrise_ && (kinematics().incomingBeams().mode() == mode::Kinematics::ElasticInelastic ||
-                                   kinematics().incomingBeams().mode() == mode::Kinematics::InelasticElastic)
+                                   kinematics().incomingBeams().mode() == mode::Kinematics::InelasticElastic ||
+                                   partons().at(0) != partons().at(1))
                        ? 2.
                        : 1.;
 }
@@ -273,10 +275,12 @@ void FactorisedProcess::fillKinematics() {
     for (auto& central_particle : central_system)
       central_particle.get().setStatus(Particle::Status::FinalState);
   }
-  if (symmetrise_ && random_generator_->uniformInt(0, 1) == 1) {  // symmetrise the el-in and in-el cases
+  const auto flip = symmetrise_ && random_generator_->uniformInt(0, 1) == 1;
+  if (flip) {  // symmetrise the el-in and in-el cases
     std::swap(pX(), pY());
     std::swap(q1(), q2());
-    std::swap(pc(0), pc(1));
+    if (central_particles_.size() == 2)
+      std::swap(pc(0), pc(1));
     for (auto* momentum : {&q1(), &q2(), &pX(), &pY()})
       momentum->mirrorZ();
     for (size_t i = 0; i < central_particles_.size(); ++i)  // loop over all central particles
@@ -288,7 +292,9 @@ void FactorisedProcess::fillKinematics() {
     for (size_t i = 0; i < central_particles_.size(); ++i)
       pc(i).betaGammaBoost(boost_gamma_, boost_beta_gamma_);
   }
-  // parton systems
+  // parton systems; their identities follow their momenta if the two fluxes differ (e.g. photon-pomeron)
+  event().oneWithRole(Particle::Role::Parton1).setIntegerPdgId(partons().at(flip ? 1 : 0));
+  event().oneWithRole(Particle::Role::Parton2).setIntegerPdgId(partons().at(flip ? 0 : 1));
   event().oneWithRole(Particle::Role::Parton1).setMomentum(pA() - pX(), true);
   event().oneWithRole(Particle::Role::Parton2).setMomentum(pB() - pY(), true);
   if (store_alphas_) {  // add couplings to metadata
