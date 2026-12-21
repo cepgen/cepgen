@@ -1,6 +1,6 @@
 /*
  *  CepGen: a central exclusive processes event generator
- *  Copyright (C) 2018-2025  Laurent Forthomme
+ *  Copyright (C) 2018-2026  Laurent Forthomme
  *
  *  This program is free software: you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -25,8 +25,6 @@
 using namespace cepgen;
 
 Limits::Limits(double min, double max) : std::pair<double, double>(min, max) {}
-
-Limits::Limits(const Limits& rhs) : std::pair<double, double>(rhs.first, rhs.second) {}
 
 Limits Limits::constant(double val) { return Limits{val, val}; }
 

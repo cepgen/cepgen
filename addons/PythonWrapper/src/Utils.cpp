@@ -1,6 +1,6 @@
 /*
  *  CepGen: a central exclusive processes event generator
- *  Copyright (C) 2018-2024  Laurent Forthomme
+ *  Copyright (C) 2018-2026  Laurent Forthomme
  *
  *  This program is free software: you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -16,7 +16,7 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include <Python.h>
+#include <pybind11/pybind11.h>
 
 #include "CepGen/Core/Exception.h"
 #include "CepGen/Utils/Environment.h"
@@ -63,5 +63,19 @@ namespace cepgen::python {
     info.emplace_back(utils::toWstring("Parsed path: ") + path);
 #endif
     return info;
+  }
+
+  pybind11::module_ defineModule(const std::string& name, const std::string& code) {
+    auto* module_ptr = PyImport_AddModule(name.data());  // borrowed
+    if (!module_ptr)
+      throw pybind11::error_already_set();
+    auto mod = pybind11::reinterpret_borrow<pybind11::module_>(module_ptr);
+    // unlike pybind11::exec, this does not shift the line numbers quoted in the error messages
+    pybind11::module_::import("builtins").attr("exec")(code, mod.attr("__dict__"));
+    CG_DEBUG("Python:defineModule").log([&name, &mod](auto& log) {
+      log << "New '" << name << "' module initialised from Python code parsing.\n"
+          << "List of attributes: " << pybind11::str(mod.attr("__dir__")()).cast<std::string>() << ".";
+    });
+    return mod;
   }
 }  // namespace cepgen::python

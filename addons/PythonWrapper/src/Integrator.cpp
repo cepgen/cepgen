@@ -16,26 +16,35 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+// clang-format off
+#include "CepGenPython/Environment.h"
+#include "CepGenPython/Error.h"
+#include "CepGenPython/Types.h"
+// clang-format on
+
 #include "CepGen/Core/Exception.h"
 #include "CepGen/Integration/Integrand.h"
 #include "CepGen/Integration/Integrator.h"
 #include "CepGen/Modules/IntegratorFactory.h"
 #include "CepGen/Utils/String.h"
-#include "CepGenPython/Environment.h"
-#include "CepGenPython/Error.h"
 
+namespace py = pybind11;
 using namespace std::string_literals;
 
 namespace cepgen::python {
-  class Integrator final : public cepgen::Integrator {
+  class PYBIND11_EXPORT Integrator final : public cepgen::Integrator {
   public:
     explicit Integrator(const ParametersList& params)
         : cepgen::Integrator(params), env_(ParametersList().setName("python_integrator")) {
-      if (const auto cfg = ObjectPtr::importModule(steer<std::string>("module")); cfg) {
-        if (func_ = cfg.attribute("integrate"); !func_ || !PyCallable_Check(func_.get()))
-          throw PY_ERROR << "Failed to retrieve/cast the object to a Python functional.";
-      } else
-        throw PY_ERROR << "Failed to import the Python module '" << steer<std::string>("module") << "'.";
+      try {
+        func_ = py::module_::import(steer<std::string>("module").data()).attr("integrate");
+      } catch (py::error_already_set& error) {
+        error.restore();
+        throw PY_ERROR << "Failed to retrieve the integrate() function from the Python module '"
+                       << steer<std::string>("module") << "'.";
+      }
+      if (!py::isinstance<py::function>(func_))
+        throw CG_ERROR("python:Integrator") << "Failed to retrieve/cast the object to a Python functional.";
     }
 
     static ParametersDescription description() {
@@ -49,41 +58,41 @@ namespace cepgen::python {
     }
 
     Value run(Integrand& integrand, const std::vector<Limits>& range) override {
-      lims_ = ObjectPtr::make(range);
-      gIntegrand = &integrand;
-      const auto iterations = steer<int>("iterations");
-      const auto evals = steer<int>("evals");
-      PyMethodDef python_integrand = {"integrand", py_integrand, METH_VARARGS, "A python-wrapped integrand"};
-      const ObjectPtr function(
-          PyCFunction_NewEx(&python_integrand, nullptr, ObjectPtr::make<std::string>("integrand").get()));
-      const auto value =
-          lims_ ? func_(function.get(), static_cast<int>(integrand.size()), iterations, 1000, evals, lims_.get())
-                : func_(function.get(), static_cast<int>(integrand.size()), iterations, 1000, evals);
-      if (!value)
-        throw PY_ERROR;
-      const auto vals = value.vector<double>();
-      if (vals.size() < 2)
-        throw CG_FATAL("python:Integrator")
-            << "Wrong multiplicity of result returned from Python's integration algorithm: " << vals << ".";
-
-      return Value{vals[0], vals[1]};
+      std::exception_ptr integrand_error;  // any C++ exception is to be forwarded through the Python algorithm
+      const py::cpp_function function(
+          [&integrand, &integrand_error](const std::vector<double>& coordinates) {
+            try {
+              return integrand.eval(coordinates);
+            } catch (...) {
+              integrand_error = std::current_exception();
+              throw;
+            }
+          },
+          py::name("integrand"),
+          "A python-wrapped integrand");
+      try {
+        const py::object value =
+            func_(function, integrand.size(), steer<int>("iterations"), 1000, steer<int>("evals"), range);
+        if (!isVectorOf<py::float_>(value) || py::len(value) < 2)
+          throw CG_FATAL("python:Integrator")
+              << "Wrong result returned from Python's integration algorithm: " << py::repr(value).cast<std::string>()
+              << ".";
+        const auto vals = value.cast<std::vector<double> >();
+        return Value{vals.at(0), vals.at(1)};
+      } catch (py::error_already_set& error) {
+        if (integrand_error)
+          std::rethrow_exception(integrand_error);
+        error.restore();
+        throw PY_ERROR << "Failed to run the Python integration algorithm.";
+      }
     }
 
     bool singleThreaded() const override { return true; }  ///< Python interpreter
 
-    static Integrand* gIntegrand;
-
   private:
-    Environment env_;
-    ObjectPtr func_{nullptr}, lims_{nullptr};
-    static PyObject* py_integrand(PyObject* /*self*/, PyObject* args) {
-      if (!gIntegrand)
-        throw CG_FATAL("python:Integrator") << "Integrand was not initialised.";
-      const auto c_args = ObjectPtr::wrap(PyTuple_GetItem(args, 0)).vector<double>();
-      return ObjectPtr::make<double>(gIntegrand->eval(c_args)).release();
-    }
+    const Environment env_;  // to be destroyed after all Python objects
+    py::object func_;
   };
-  Integrand* Integrator::gIntegrand = nullptr;
 }  // namespace cepgen::python
 using PythonIntegrator = cepgen::python::Integrator;
 REGISTER_INTEGRATOR("python", PythonIntegrator);

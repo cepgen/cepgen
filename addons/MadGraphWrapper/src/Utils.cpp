@@ -20,6 +20,13 @@
 #error "*** MADGRAPH_BIN variable not set! ***"
 #endif
 
+// clang-format off
+#include "CepGenPython/Environment.h"
+#include "CepGenPython/Error.h"
+#include "CepGenPython/Types.h"
+#include "CepGenPython/Utils.h"
+// clang-format on
+
 #include <CepGen/Core/Exception.h>
 #include <CepGen/Physics/PDG.h>
 #include <CepGen/Utils/Caller.h>
@@ -32,9 +39,6 @@
 #include <random>
 
 #include "CepGenMadGraph/Utils.h"
-#include "CepGenPython/Environment.h"
-#include "CepGenPython/ObjectPtr.h"
-#include "CepGenPython/Utils.h"
 
 using namespace std::string_literals;
 
@@ -74,11 +78,24 @@ namespace cepgen::mg5amc {
     return out;
   }
 
+  /// Convert the Python dictionary printed by MadGraph into a list of particle properties
+  static ParametersList parseParticleProperties(const std::string& py_output,
+                                                const std::string& particle_name,
+                                                const std::string& physics_model) {
+    try {
+      return python::defineModule("part", "part_dict=" + py_output).attr("part_dict").cast<ParametersList>();
+    } catch (pybind11::error_already_set& error) {
+      error.restore();
+      throw PY_ERROR << "Error while parsing the MadGraph python output for particle '" << particle_name
+                     << "' of model '" << physics_model << "'. Python output:\n"
+                     << py_output;
+    }
+  }
+
   ParticleProperties describeParticle(const std::string& particle_name, const std::string& physics_model) {
     ParametersList plist_part;
     {  // this part retrieves the list of parameters for a given particle name, using a python call to MadGraph
       python::Environment env(ParametersList().set("name", "MadGraph5_aMC__describeParticles"s));
-      const std::string name_part_dict = "part_dict";
       std::vector<std::string> cmds;
       if (!physics_model.empty()) {
         cmds.emplace_back("set auto_convert_model T");
@@ -112,14 +129,7 @@ namespace cepgen::mg5amc {
         if (py_output.empty())
           throw CG_ERROR("MadGraphInterface:describeParticle")
               << "No output retrieved from MadGraph command '" << cmds << "'. See the possible message output above.";
-        if (const auto mod = python::ObjectPtr::defineModule("part", name_part_dict + "=" + py_output); mod) {
-          if (const auto part_prop = mod.attribute(name_part_dict); part_prop)
-            plist_part = part_prop.value<ParametersList>();
-        } else
-          throw CG_ERROR("MadGraphInterface:describeParticle")
-              << "Error while parsing the MadGraph python output for particle '" << particle_name << "' of model '"
-              << physics_model << ". Python output:\n"
-              << py_output;
+        plist_part = parseParticleProperties(py_output, particle_name, physics_model);
       } catch (const Exception& exc) {
         switch (particle_name[particle_name.size() - 1]) {
           case '+':

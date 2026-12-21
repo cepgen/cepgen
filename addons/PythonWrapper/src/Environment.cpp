@@ -1,6 +1,6 @@
 /*
  *  CepGen: a central exclusive processes event generator
- *  Copyright (C) 2022-2025  Laurent Forthomme
+ *  Copyright (C) 2022-2026  Laurent Forthomme
  *
  *  This program is free software: you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -17,10 +17,12 @@
  */
 
 // clang-format off
+#include <pybind11/embed.h>
 #include "CepGenPython/Environment.h"
 // clang-format on
 
-#include <algorithm>
+#include <cstdio>
+#include <optional>
 
 #include "CepGen/Core/Exception.h"
 #include "CepGen/Utils/Environment.h"
@@ -28,6 +30,13 @@
 
 using namespace cepgen;
 using namespace cepgen::python;
+
+namespace py = pybind11;
+
+namespace {
+  /// Attribute of the 'sys' module counting the environments, only set if the interpreter was started by CepGen
+  constexpr auto NUM_ENVIRONMENTS = "_cepgen_num_environments";
+}  // namespace
 
 //------------------------------------------------------------------
 // Python API helpers
@@ -42,6 +51,10 @@ Environment::Environment(const ParametersList& params) : SteeredObject(params) {
   }
   CG_DEBUG("Python:Environment") << "PYTHONPATH set to " << utils::env::get("PYTHONPATH") << ".";
 
+  const bool start_interpreter = !initialised();
+  std::optional<py::gil_scoped_acquire> gil;  // already held by this thread if it starts the interpreter
+  if (!start_interpreter)
+    gil.emplace();
 #if PY_VERSION_HEX >= 0x03080000
   PyConfig_InitPythonConfig(&config_);
   config_.parser_debug = steer<int>("debug");
@@ -57,14 +70,35 @@ Environment::Environment(const ParametersList& params) : SteeredObject(params) {
   utils::env::set("PYTHONDONTWRITEBYTECODE", "1");
   if (const auto& name = steer<std::string>("name"); !name.empty())
     setProgramName(name);
+
+  const auto sys = py::module_::import("sys");
+  if (start_interpreter)
+    sys.attr(NUM_ENVIRONMENTS) = 1;
+  else if (py::hasattr(sys, NUM_ENVIRONMENTS))
+    sys.attr(NUM_ENVIRONMENTS) = sys.attr(NUM_ENVIRONMENTS).cast<int>() + 1;
 }
 
 Environment::~Environment() {
-  if (initialised())
-    Py_Finalize();
-  else
-    CG_WARNING("Python:Environment")
-        << "Python environment is set to be finalised while it was not initialised in the first place.";
+  try {
+    if (!initialised()) {
+      CG_WARNING("Python:Environment")
+          << "Python environment is set to be finalised while it was not initialised in the first place.";
+      return;
+    }
+    bool last_environment{false};
+    {  // all Python objects and the GIL guard have to be released before finalising the interpreter
+      const py::gil_scoped_acquire gil;
+      if (const auto sys = py::module_::import("sys"); py::hasattr(sys, NUM_ENVIRONMENTS)) {
+        const auto num_environments = sys.attr(NUM_ENVIRONMENTS).cast<int>() - 1;
+        sys.attr(NUM_ENVIRONMENTS) = num_environments;
+        last_environment = num_environments == 0;
+      }
+    }
+    if (last_environment)
+      py::finalize_interpreter();
+  } catch (...) {  // a destructor should never throw
+    std::fputs("Failed to finalise the Python environment.\n", stderr);
+  }
 }
 
 bool Environment::initialised() { return Py_IsInitialized(); }

@@ -20,19 +20,15 @@
 #define CepGenPython_Error_h
 
 #include "CepGen/Core/Exception.h"
-#include "CepGenPython/ObjectPtr.h"
 
 #define PY_ERROR cepgen::python::Error(__FUNC__, __FILE__, __LINE__)
 
 namespace cepgen::python {
+  /// Exception collecting (and clearing) the Python error indicator, if set
+  /// \note When handling a pybind11::error_already_set, its restore() method has to be called beforehand
   class Error final : public Exception {
   public:
     explicit Error(const char*, const char*, int);
-
-  private:
-    PyObject* ptype_{nullptr};
-    PyObject* pvalue_{nullptr};
-    PyObject* ptraceback_obj_{nullptr};
   };
 }  // namespace cepgen::python
 

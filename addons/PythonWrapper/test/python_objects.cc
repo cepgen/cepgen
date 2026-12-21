@@ -1,6 +1,6 @@
 /*
  *  CepGen: a central exclusive processes event generator
- *  Copyright (C) 2022-2025  Laurent Forthomme
+ *  Copyright (C) 2022-2026  Laurent Forthomme
  *
  *  This program is free software: you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -18,19 +18,19 @@
 
 // clang-format off
 #include "CepGenPython/Environment.h"
+#include "CepGenPython/Types.h"
 // clang-format on
 #include "CepGen/Utils/ArgumentsParser.h"
 #include "CepGen/Utils/Test.h"
-#include "CepGenPython/ObjectPtr.h"
 
 using namespace std;
 using namespace std::string_literals;
 
-#define TEST_TYPE(type, object)                            \
-  {                                                        \
-    auto py_obj = cepgen::python::ObjectPtr::make(object); \
-    auto ret = py_obj.value<type>();                       \
-    CG_TEST_EQUAL(ret, object, std::string(#object));      \
+#define TEST_TYPE(type, object)                       \
+  {                                                   \
+    const auto py_obj = pybind11::cast(object);       \
+    const auto ret = py_obj.cast<type>();             \
+    CG_TEST_EQUAL(ret, object, std::string(#object)); \
   }
 
 int main(int argc, char* argv[]) {
@@ -41,6 +41,10 @@ int main(int argc, char* argv[]) {
   TEST_TYPE(bool, false)
   TEST_TYPE(string, "Héhéhé, test @ ünıc0d€ 🐗"s)
   TEST_TYPE(cepgen::Limits, cepgen::Limits(-2., 3.1))
+  TEST_TYPE(vector<int>, (vector<int>{1, 2, 3}))
+  TEST_TYPE(vector<double>, (vector<double>{1., 2.5}))
+  TEST_TYPE(vector<string>, (vector<string>{"foo", "bar"}))
+  TEST_TYPE(vector<cepgen::Limits>, (vector<cepgen::Limits>{{0., 1.}, {1., 2.}}))
   TEST_TYPE(cepgen::ParametersList,
             cepgen::ParametersList()
                 .set("foo", 42)

@@ -17,37 +17,36 @@
  */
 
 // clang-format off
+#include <pybind11/pybind11.h>
 #include "CepGenPython/Error.h"
-#include "CepGenPython/Utils.h"
-#include <frameobject.h>
 // clang-format on
 
 #include <CepGen/Utils/String.h>
 
+namespace py = pybind11;
 using namespace cepgen::python;
 
 Error::Error(const char* origin, const char* file, int lineno) : Exception("", origin, Type::error, file, lineno) {
+  if (!PyErr_Occurred())
+    return;
   // retrieve error indicator and clear it to handle ourself the error
-  PyErr_Fetch(&ptype_, &pvalue_, &ptraceback_obj_);
-  PyErr_Clear();
-  // ensure the objects retrieved are properly normalised and point to compatible objects
-  PyErr_NormalizeException(&ptype_, &pvalue_, &ptraceback_obj_);
-  if (ptype_) {
+  const py::error_already_set error;
+  try {
+    (*this) << "Error: " << py::str(error.value()).cast<std::string>();
     // we can start the traceback
-    (*this) << "Error: " << ObjectPtr::wrap(PyObject_Str(pvalue_)).value<std::string>();
-    if (auto mod_traceback = ObjectPtr::importModule("traceback"))
-      if (auto fmt = mod_traceback.attribute("format_exception"); PyCallable_Check(fmt.get()))
-        if (ObjectPtr pyth_val(PyObject_CallFunctionObjArgs(fmt.get(), ptype_, pvalue_, ptraceback_obj_, nullptr));
-            pyth_val) {
-          (*this) << "\n" << std::string(80, '.') << "\n";
-          for (const auto& tb : pyth_val.vector<std::string>()) {
-            size_t i = 0;
-            std::string sep;
-            for (const auto& err_line : utils::split(tb, '\n'))
-              (*this) << sep << (i == 0 ? utils::boldify(err_line) : err_line), ++i, sep = "\n";
-            (*this) << "\n";
-          }
-        }
-    (*this) << std::string(80, '.') << "\n";
+    const auto format_exception = py::module_::import("traceback").attr("format_exception");
+    const py::object traceback = error.trace() ? py::object(error.trace()) : py::none();
+    const py::list lines = format_exception(error.type(), error.value(), traceback);
+    (*this) << "\n" << std::string(80, '.') << "\n";
+    for (const auto& tb : lines) {
+      size_t i = 0;
+      std::string sep;
+      for (const auto& err_line : utils::split(tb.cast<std::string>(), '\n'))
+        (*this) << sep << (i == 0 ? utils::boldify(err_line) : err_line), ++i, sep = "\n";
+      (*this) << "\n";
+    }
+  } catch (const py::error_already_set&) {  // failed to format the error: only keep what was already retrieved
+    (*this) << "\n";
   }
+  (*this) << std::string(80, '.') << "\n";
 }

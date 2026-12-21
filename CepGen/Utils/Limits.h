@@ -1,6 +1,6 @@
 /*
  *  CepGen: a central exclusive processes event generator
- *  Copyright (C) 2018-2024  Laurent Forthomme
+ *  Copyright (C) 2018-2026  Laurent Forthomme
  *
  *  This program is free software: you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -28,13 +28,15 @@ namespace cepgen {
   class Limits : private std::pair<double, double> {
   public:
     Limits(double min = INVALID, double max = INVALID);  ///< Define lower and upper limits on a quantity
-    Limits(const Limits&);                               ///< Copy constructor
+    Limits(const Limits&) = default;                     ///< Copy constructor
+    Limits(Limits&&) = default;                          ///< Move constructor
 
     static Limits constant(double);  ///< Build dimension-0 limits (constant)
 
     bool operator<(const Limits&) const;         ///< Comparison operator
     Limits operator-() const;                    ///< Invert this limit
     Limits& operator=(const Limits&) = default;  ///< Assignment operator
+    Limits& operator=(Limits&&) = default;       ///< Move assignment operator
     /// Equality operator
     inline bool operator==(const Limits& oth) const { return *this == static_cast<std::pair<double, double> >(oth); }
     inline bool operator!=(const Limits& oth) const { return !operator==(oth); }  ///< Inequality operator
