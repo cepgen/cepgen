@@ -138,7 +138,7 @@ namespace cepgen {
     }
 
     // particles table parsing
-    if (!callPath("mass_width_2023.txt", [](const auto& path) {
+    if (!callPath("mass_width_2026.txt", [](const auto& path) {
           pdg::MCDFileParser::parse(path);
           return true;
         }))
