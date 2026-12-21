@@ -1,6 +1,6 @@
 /*
  *  CepGen: a central exclusive processes event generator
- *  Copyright (C) 2022-2025  Laurent Forthomme
+ *  Copyright (C) 2022-2026  Laurent Forthomme
  *
  *  This program is free software: you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -24,10 +24,14 @@
 #include "CepGen/Core/SteeredObject.h"
 
 namespace cepgen::python {
+  /// Python interpreter lifetime manager
+  /// \note First/last environments must live in same thread (Python C API)
   class Environment : SteeredObject<Environment> {
   public:
     explicit Environment(const ParametersList&);  ///< Initialise the python environment
-    ~Environment() override;                      ///< Finalise the python environment
+    Environment(const Environment&) = delete;
+    Environment& operator=(const Environment&) = delete;
+    ~Environment() override;  ///< Finalise the python environment
 
     static ParametersDescription description();
 
