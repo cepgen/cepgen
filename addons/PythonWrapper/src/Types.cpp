@@ -43,7 +43,11 @@ namespace cepgen::python {
   }
 
   /// Set a parameter from a Python tuple or list
-  static void setVector(ParametersList& plist, const std::string& name, const py::handle& value) {
+  static void setVector(ParametersList& plist, const std::string& name, const py::handle& value, bool pairs_as_limits) {
+    if (pairs_as_limits && py::isinstance<py::tuple>(value) && isLimits(value) && py::len(value) == 2) {
+      plist.set(name, value.cast<Limits>());
+      return;
+    }
     if (isVectorOf<py::int_>(value))
       plist.set(name, value.cast<std::vector<int> >());
     else if (isVectorOf<py::float_>(value))
@@ -52,12 +56,22 @@ namespace cepgen::python {
       plist.set(name, value.cast<std::vector<std::string> >());
     else if (isVector(value, isLimits))
       plist.set(name, value.cast<std::vector<Limits> >());
-    else
-      plist.set(name, value.cast<std::vector<ParametersList> >());
+    else {
+      std::vector<ParametersList> collections;
+      for (const auto& element : value) {
+        if (!py::isinstance<py::dict>(element))
+          throw py::cast_error("Only homogeneous vectors can be converted");
+        collections.emplace_back(dictToParametersList(py::reinterpret_borrow<py::dict>(element), pairs_as_limits));
+      }
+      plist.set(name, collections);
+    }
   }
 
   /// Set a parameter from any Python object
-  static void setParameter(ParametersList& plist, const std::string& name, const py::handle& value) {
+  static void setParameter(ParametersList& plist,
+                           const std::string& name,
+                           const py::handle& value,
+                           bool pairs_as_limits) {
     if (py::isinstance<py::bool_>(value))  // to be checked before integers, as Python booleans are integers
       plist.set(name, value.cast<bool>());
     else if (py::isinstance<py::int_>(value))
@@ -67,9 +81,9 @@ namespace cepgen::python {
     else if (py::isinstance<py::str>(value) || py::isinstance<py::bytes>(value))
       plist.set(name, value.cast<std::string>());
     else if (py::isinstance<py::dict>(value))
-      plist.set(name, value.cast<ParametersList>());
+      plist.set(name, dictToParametersList(py::reinterpret_borrow<py::dict>(value), pairs_as_limits));
     else if (py::isinstance<py::tuple>(value) || py::isinstance<py::list>(value))
-      setVector(plist, name, value);
+      setVector(plist, name, value, pairs_as_limits);
     else if (value.is_none())
       plist.set(name, "None"s);
     else
@@ -78,12 +92,12 @@ namespace cepgen::python {
           << " when unpacking a dictionary/parameters list.";
   }
 
-  ParametersList dictToParametersList(const py::dict& dict) {
+  ParametersList dictToParametersList(const py::dict& dict, bool pairs_as_limits) {
     ParametersList out;
     for (const auto& [key, value] : dict) {
       const auto name = parameterName(key);
       try {
-        setParameter(out, name, value);
+        setParameter(out, name, value, pairs_as_limits);
       } catch (const py::cast_error&) {
         throw CG_ERROR("python:dictToParametersList")
             << "Failed to convert the Python object stored with key '" << name
@@ -109,12 +123,20 @@ namespace cepgen::python {
         dict[py_key] = plist.get<ParametersList>(key);
       else if (plist.has<Limits>(key))
         dict[py_key] = plist.get<Limits>(key);
+      else if (plist.has<unsigned long long>(key))
+        dict[py_key] = plist.get<unsigned long long>(key);
       else if (plist.has<std::vector<int> >(key))
-        dict[py_key] = py::tuple(py::cast(plist.get<std::vector<int> >(key)));
+        dict[py_key] = plist.get<std::vector<int> >(key);
       else if (plist.has<std::vector<double> >(key))
-        dict[py_key] = py::tuple(py::cast(plist.get<std::vector<double> >(key)));
+        dict[py_key] = plist.get<std::vector<double> >(key);
       else if (plist.has<std::vector<std::string> >(key))
-        dict[py_key] = py::tuple(py::cast(plist.get<std::vector<std::string> >(key)));
+        dict[py_key] = plist.get<std::vector<std::string> >(key);
+      else if (plist.has<std::vector<Limits> >(key))
+        dict[py_key] = plist.get<std::vector<Limits> >(key);
+      else if (plist.has<std::vector<ParametersList> >(key))
+        dict[py_key] = plist.get<std::vector<ParametersList> >(key);
+      else if (plist.has<std::vector<std::vector<double> > >(key))
+        dict[py_key] = plist.get<std::vector<std::vector<double> > >(key);
       else
         throw CG_ERROR("python:parametersListToDict")
             << "Parameters list has an untranslatable object for key=" << key << ".";
