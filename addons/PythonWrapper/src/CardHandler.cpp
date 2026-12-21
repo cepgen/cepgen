@@ -1,6 +1,6 @@
 /*
  *  CepGen: a central exclusive processes event generator
- *  Copyright (C) 2018-2025  Laurent Forthomme
+ *  Copyright (C) 2018-2026  Laurent Forthomme
  *
  *  This program is free software: you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -19,6 +19,7 @@
 // clang-format off
 #include "CepGenPython/Environment.h"
 #include "CepGenPython/Error.h"
+#include "CepGenPython/Types.h"
 #include "CepGenPython/Utils.h"
 // clang-format on
 
@@ -47,6 +48,7 @@
 
 #define Py_DEBUG
 
+namespace py = pybind11;
 using namespace std::string_literals;
 
 namespace cepgen::python {
@@ -61,11 +63,13 @@ namespace cepgen::python {
       const auto filename = pythonPath(file);
       Environment environment(params_);
       environment.setProgramName(filename);
-      if (const auto cfg = ObjectPtr::importModule(filename) /* new */; cfg)
-        parseParameters(cfg);
-      else
+      try {
+        parseParameters(py::module_::import(filename.data()));
+      } catch (py::error_already_set& error) {
+        error.restore();
         throw PY_ERROR << "Failed to import the configuration card '" << filename << "'\n"
                        << " (parsed from '" << file << "').";
+      }
       parse();
       return *this;
     }
@@ -73,13 +77,15 @@ namespace cepgen::python {
       const std::string name = "Cards.Core";
       Environment environment(params_);
       environment.setProgramName(name);
-      if (const auto cfg = ObjectPtr::defineModule(name, utils::merge(str, "\n")) /* new */; cfg)
-        parseParameters(cfg);
-      else
+      try {
+        parseParameters(defineModule(name, utils::merge(str, "\n")));
+      } catch (py::error_already_set& error) {
+        error.restore();
         throw PY_ERROR << "Failed to parse a configuration string:\n"
                        << std::string(80, '-') << "\n"
                        << str << "\n"
                        << std::string(80, '-');
+      }
       parse();
       return *this;
     }
@@ -94,32 +100,34 @@ namespace cepgen::python {
 
   private:
     /// Convert the imported module into a CepGen user-steered configuration parameters object
-    void parseParameters(const ObjectPtr& cfg) const {
-      CG_ASSERT(cfg);
-      for (const auto& attr : cfg.attribute("__dir__")().vector<std::string>()) {
+    void parseParameters(const py::module_& cfg) const {
+      for (const auto& attr : cfg.attr("__dir__")().cast<std::vector<std::string> >()) {
         if (attr[0] == '_')
           continue;
-        const auto obj = cfg.attribute(attr);
-        if (obj.is<ParametersList>())
-          plist_.set(attr, obj.value<ParametersList>());
-        else if (obj.isVector<ParametersList>())
-          plist_.set(attr, obj.vector<ParametersList>());
-        else if (obj.is<int>())
-          plist_.set(attr, obj.value<int>());
-        else if (obj.isVector<int>())
-          plist_.set(attr, obj.vector<int>());
-        else if (obj.is<double>())
-          plist_.set(attr, obj.value<double>());
-        else if (obj.isVector<double>()) {
-          if (obj.is<Limits>())
-            plist_.set(attr, obj.value<Limits>());
-          plist_.set(attr, obj.vector<double>());
-        } else if (obj.is<std::string>())
-          plist_.set(attr, obj.value<std::string>());
-        else if (obj.isVector<std::string>())
-          plist_.set(attr, obj.vector<std::string>());
-        else if (obj.isVector<Limits>())
-          plist_.set(attr, obj.vector<Limits>());
+        const py::object obj = cfg.attr(attr.data());
+        try {
+          if (py::isinstance<py::dict>(obj))
+            plist_.set(attr, obj.cast<ParametersList>());
+          else if (isVectorOf<py::dict>(obj))
+            plist_.set(attr, obj.cast<std::vector<ParametersList> >());
+          else if (py::isinstance<py::int_>(obj))
+            plist_.set(attr, obj.cast<int>());
+          else if (isVectorOf<py::int_>(obj))
+            plist_.set(attr, obj.cast<std::vector<int> >());
+          else if (py::isinstance<py::float_>(obj))
+            plist_.set(attr, obj.cast<double>());
+          else if (isVectorOf<py::float_>(obj))
+            plist_.set(attr, obj.cast<std::vector<double> >());
+          else if (py::isinstance<py::str>(obj) || py::isinstance<py::bytes>(obj))
+            plist_.set(attr, obj.cast<std::string>());
+          else if (isVectorOf<py::str, py::bytes>(obj))
+            plist_.set(attr, obj.cast<std::vector<std::string> >());
+          else if (isVector(obj, isLimits))
+            plist_.set(attr, obj.cast<std::vector<Limits> >());
+        } catch (const py::cast_error&) {
+          throw CG_ERROR("python:CardHandler") << "Failed to convert the Python object '" << attr
+                                               << "' into a parameter: " << py::repr(obj).cast<std::string>() << ".";
+        }
       }
     }
     void parse() {
