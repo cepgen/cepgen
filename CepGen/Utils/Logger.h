@@ -1,6 +1,6 @@
 /*
  *  CepGen: a central exclusive processes event generator
- *  Copyright (C) 2015-2024  Laurent Forthomme
+ *  Copyright (C) 2015-2026  Laurent Forthomme
  *
  *  This program is free software: you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -20,6 +20,7 @@
 #define CepGen_Utils_Logger_h
 
 #include <regex>
+#include <string_view>
 #include <vector>
 
 namespace cepgen::utils {
@@ -43,7 +44,15 @@ namespace cepgen::utils {
     /// Is the module set to be displayed/logged?
     /// \param[in] tmpl Module name to probe
     /// \param[in] lev Upper verbosity level
-    bool passExceptionRule(const std::string& tmpl, const Level& lev) const;
+    /// \note Evaluated for each logging macro call, including in the innermost loops. The common case (level too low,
+    ///   and no rule defined) is hence kept inline, and free of any string building.
+    inline bool passExceptionRule(std::string_view tmpl, Level lev) const {
+      if (level_ >= lev)
+        return true;
+      if (allowed_exc_.empty())
+        return false;
+      return matchesExceptionRule(tmpl);
+    }
     inline Level level() const { return level_; }                  ///< Logging threshold
     inline void setLevel(Level level) { level_ = level; }          ///< Set the logging threshold
     inline bool extended() const { return extended_; }             ///< Also show extended information?
@@ -54,7 +63,8 @@ namespace cepgen::utils {
     void setOutput(std::ostream*);  ///< Set the output stream
 
   private:
-    explicit Logger(StreamHandler);  ///< Initialise a logging object
+    explicit Logger(StreamHandler);                     ///< Initialise a logging object
+    bool matchesExceptionRule(std::string_view) const;  ///< Is the module name matching at least one of the rules?
 
     std::vector<std::regex> allowed_exc_;  ///< List of enabled logging modules
     bool extended_{false};                 ///< Also print extra attributes?

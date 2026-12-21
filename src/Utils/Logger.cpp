@@ -1,6 +1,6 @@
 /*
  *  CepGen: a central exclusive processes event generator
- *  Copyright (C) 2015-2025  Laurent Forthomme
+ *  Copyright (C) 2015-2026  Laurent Forthomme
  *
  *  This program is free software: you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -37,14 +37,10 @@ void Logger::addExceptionRule(const std::string& rule) {
   allowed_exc_.emplace_back(rule, std::regex_constants::extended);
 }
 
-bool Logger::passExceptionRule(const std::string& tmpl, const Level& lev) const {
-  if (level_ >= lev)
-    return true;
-  if (allowed_exc_.empty())
-    return false;
+bool Logger::matchesExceptionRule(std::string_view tmpl) const {
   for (const auto& rule : allowed_exc_)
     try {
-      if (std::regex_match(tmpl, rule))
+      if (std::regex_match(tmpl.begin(), tmpl.end(), rule))
         return true;
     } catch (const std::regex_error& err) {
       throw std::runtime_error("Failed to evaluate regex for logging tool.\n" + std::string(err.what()));
