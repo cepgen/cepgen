@@ -17,6 +17,7 @@
  */
 
 // clang-format off
+#include <pybind11/embed.h>
 #include "CepGenPython/Environment.h"
 // clang-format on
 
@@ -61,7 +62,7 @@ Environment::Environment(const ParametersList& params) : SteeredObject(params) {
 
 Environment::~Environment() {
   if (initialised())
-    Py_Finalize();
+    pybind11::finalize_interpreter();
   else
     CG_WARNING("Python:Environment")
         << "Python environment is set to be finalised while it was not initialised in the first place.";
