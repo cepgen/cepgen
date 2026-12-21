@@ -33,42 +33,60 @@ namespace cepgen::python {
     return size == 1 || size == 2;
   }
 
+  /// Convert a dictionary key into a parameter name
+  static std::string parameterName(const py::handle& key) {
+    if (py::isinstance<py::str>(key) || py::isinstance<py::bytes>(key))
+      return key.cast<std::string>();
+    if (py::isinstance<py::int_>(key))  // integer-type key
+      return py::str(key).cast<std::string>();
+    return "invalid";
+  }
+
+  /// Set a parameter from a Python tuple or list
+  static void setVector(ParametersList& plist, const std::string& name, const py::handle& value) {
+    if (isVectorOf<py::int_>(value))
+      plist.set(name, value.cast<std::vector<int> >());
+    else if (isVectorOf<py::float_>(value))
+      plist.set(name, value.cast<std::vector<double> >());
+    else if (isVectorOf<py::str, py::bytes>(value))
+      plist.set(name, value.cast<std::vector<std::string> >());
+    else if (isVector(value, isLimits))
+      plist.set(name, value.cast<std::vector<Limits> >());
+    else
+      plist.set(name, value.cast<std::vector<ParametersList> >());
+  }
+
+  /// Set a parameter from any Python object
+  static void setParameter(ParametersList& plist, const std::string& name, const py::handle& value) {
+    if (py::isinstance<py::bool_>(value))  // to be checked before integers, as Python booleans are integers
+      plist.set(name, value.cast<bool>());
+    else if (py::isinstance<py::int_>(value))
+      plist.set(name, value.cast<int>());
+    else if (py::isinstance<py::float_>(value))
+      plist.set(name, value.cast<double>());
+    else if (py::isinstance<py::str>(value) || py::isinstance<py::bytes>(value))
+      plist.set(name, value.cast<std::string>());
+    else if (py::isinstance<py::dict>(value))
+      plist.set(name, value.cast<ParametersList>());
+    else if (py::isinstance<py::tuple>(value) || py::isinstance<py::list>(value))
+      setVector(plist, name, value);
+    else if (value.is_none())
+      plist.set(name, "None"s);
+    else
+      CG_WARNING("python:dictToParametersList")
+          << "Invalid object (" << Py_TYPE(value.ptr())->tp_name << ") retrieved for key=" << name
+          << " when unpacking a dictionary/parameters list.";
+  }
+
   ParametersList dictToParametersList(const py::dict& dict) {
     ParametersList out;
     for (const auto& [key, value] : dict) {
-      const auto skey = py::isinstance<py::str>(key) || py::isinstance<py::bytes>(key) ? key.cast<std::string>()
-                        : py::isinstance<py::int_>(key) ? py::str(key).cast<std::string>()  // integer-type key
-                                                        : "invalid"s;
+      const auto name = parameterName(key);
       try {
-        if (py::isinstance<py::bool_>(value))  // to be checked before integers, as Python booleans are integers
-          out.set(skey, value.cast<bool>());
-        else if (py::isinstance<py::int_>(value))
-          out.set(skey, value.cast<int>());
-        else if (py::isinstance<py::float_>(value))
-          out.set(skey, value.cast<double>());
-        else if (py::isinstance<py::str>(value) || py::isinstance<py::bytes>(value))
-          out.set(skey, value.cast<std::string>());
-        else if (py::isinstance<py::dict>(value))
-          out.set(skey, value.cast<ParametersList>());
-        else if (isVectorOf<py::int_>(value))
-          out.set(skey, value.cast<std::vector<int> >());
-        else if (isVectorOf<py::float_>(value))
-          out.set(skey, value.cast<std::vector<double> >());
-        else if (isVectorOf<py::str, py::bytes>(value))
-          out.set(skey, value.cast<std::vector<std::string> >());
-        else if (isVector(value, isLimits))
-          out.set(skey, value.cast<std::vector<Limits> >());
-        else if (py::isinstance<py::tuple>(value) || py::isinstance<py::list>(value))
-          out.set(skey, value.cast<std::vector<ParametersList> >());
-        else if (value.is_none())
-          out.set(skey, "None"s);
-        else
-          CG_WARNING("python:dictToParametersList")
-              << "Invalid object (" << Py_TYPE(value.ptr())->tp_name << ") retrieved for key=" << skey
-              << " when unpacking a dictionary/parameters list.";
+        setParameter(out, name, value);
       } catch (const py::cast_error&) {
         throw CG_ERROR("python:dictToParametersList")
-            << "Failed to convert the Python object stored with key '" << skey
+            << "Failed to convert the Python object stored with key '" << name
             << "' into a parameter: " << py::repr(value).cast<std::string>() << ".";
       }
     }
