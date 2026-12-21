@@ -58,9 +58,11 @@ namespace cepgen {
 
   public:
     ParametersList() = default;
-    ParametersList(const ParametersList&);  ///< Copy constructor
+    ParametersList(const ParametersList&);       ///< Copy constructor
+    ParametersList(ParametersList&&) = default;  ///< Move constructor
     ~ParametersList() = default;  // required for unique_ptr initialisation! avoids cleaning all individual objects
     ParametersList& operator=(const ParametersList&) = default;  ///< Assignment operator
+    ParametersList& operator=(ParametersList&&) = default;       ///< Move assignment operator
 
     bool hasName() const;                                           ///< Does the parameters' list have a name key?
     std::string name(const std::string& default_value = "") const;  ///< Retrieve the module name if any
