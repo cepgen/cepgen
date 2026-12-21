@@ -63,7 +63,7 @@ int main(int argc, char* argv[]) {
     const auto obj = pybind11::module_::import(path.data());
     CG_TEST(obj, "Module import");
     CG_TEST(pybind11::hasattr(obj, "process"), "'process' attribute retrieval");
-    const auto proc_params = obj.attr("process").cast<cepgen::ParametersList>();
+    const auto proc_params = pybind11::cast<cepgen::ParametersList>(obj.attr("process"));
     CG_TEST_EQUAL(proc_params.name(), process, "Process name conservation");
   } catch (const std::exception& err) {
     CG_LOG << err.what();

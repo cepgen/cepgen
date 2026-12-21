@@ -59,7 +59,7 @@ namespace pybind11::detail {
     bool load(handle src, bool) {
       if (!cepgen::python::isLimits(src))
         return false;
-      const auto limits = src.cast<std::vector<double> >();
+      const auto limits = pybind11::cast<std::vector<double> >(src);
       value = limits.size() == 1 ? cepgen::Limits{limits.at(0)} : cepgen::Limits{limits.at(0), limits.at(1)};
       return true;
     }

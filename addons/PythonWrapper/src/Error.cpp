@@ -32,7 +32,7 @@ Error::Error(const char* origin, const char* file, int lineno) : Exception("", o
   // retrieve error indicator and clear it to handle ourself the error
   const py::error_already_set error;
   try {
-    (*this) << "Error: " << py::str(error.value()).cast<std::string>();
+    (*this) << "Error: " << py::cast<std::string>(py::str(error.value()));
     // we can start the traceback
     const auto format_exception = py::module_::import("traceback").attr("format_exception");
     const py::object traceback = error.trace() ? py::object(error.trace()) : py::none();
@@ -41,7 +41,7 @@ Error::Error(const char* origin, const char* file, int lineno) : Exception("", o
     for (const auto& tb : lines) {
       size_t i = 0;
       std::string sep;
-      for (const auto& err_line : utils::split(tb.cast<std::string>(), '\n'))
+      for (const auto& err_line : utils::split(py::cast<std::string>(tb), '\n'))
         (*this) << sep << (i == 0 ? utils::boldify(err_line) : err_line), ++i, sep = "\n";
       (*this) << "\n";
     }

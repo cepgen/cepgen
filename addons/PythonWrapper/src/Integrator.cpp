@@ -75,9 +75,9 @@ namespace cepgen::python {
             func_(function, integrand.size(), steer<int>("iterations"), 1000, steer<int>("evals"), range);
         if (!isVectorOf<py::float_>(value) || py::len(value) < 2)
           throw CG_FATAL("python:Integrator")
-              << "Wrong result returned from Python's integration algorithm: " << py::repr(value).cast<std::string>()
+              << "Wrong result returned from Python's integration algorithm: " << py::cast<std::string>(py::repr(value))
               << ".";
-        const auto vals = value.cast<std::vector<double> >();
+        const auto vals = py::cast<std::vector<double> >(value);
         return Value{vals.at(0), vals.at(1)};
       } catch (py::error_already_set& error) {
         if (integrand_error)

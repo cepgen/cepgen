@@ -36,26 +36,26 @@ namespace cepgen::python {
   /// Convert a dictionary key into a parameter name
   static std::string parameterName(const py::handle& key) {
     if (py::isinstance<py::str>(key) || py::isinstance<py::bytes>(key))
-      return key.cast<std::string>();
+      return py::cast<std::string>(key);
     if (py::isinstance<py::int_>(key))  // integer-type key
-      return py::str(key).cast<std::string>();
+      return py::cast<std::string>(py::str(key));
     return "invalid";
   }
 
   /// Set a parameter from a Python tuple or list
   static void setVector(ParametersList& plist, const std::string& name, const py::handle& value, bool pairs_as_limits) {
     if (pairs_as_limits && py::isinstance<py::tuple>(value) && isLimits(value) && py::len(value) == 2) {
-      plist.set(name, value.cast<Limits>());
+      plist.set(name, py::cast<Limits>(value));
       return;
     }
     if (isVectorOf<py::int_>(value))
-      plist.set(name, value.cast<std::vector<int> >());
+      plist.set(name, py::cast<std::vector<int> >(value));
     else if (isVectorOf<py::float_>(value))
-      plist.set(name, value.cast<std::vector<double> >());
+      plist.set(name, py::cast<std::vector<double> >(value));
     else if (isVectorOf<py::str, py::bytes>(value))
-      plist.set(name, value.cast<std::vector<std::string> >());
+      plist.set(name, py::cast<std::vector<std::string> >(value));
     else if (isVector(value, isLimits))
-      plist.set(name, value.cast<std::vector<Limits> >());
+      plist.set(name, py::cast<std::vector<Limits> >(value));
     else {
       std::vector<ParametersList> collections;
       for (const auto& element : value) {
@@ -73,13 +73,13 @@ namespace cepgen::python {
                            const py::handle& value,
                            bool pairs_as_limits) {
     if (py::isinstance<py::bool_>(value))  // to be checked before integers, as Python booleans are integers
-      plist.set(name, value.cast<bool>());
+      plist.set(name, py::cast<bool>(value));
     else if (py::isinstance<py::int_>(value))
-      plist.set(name, value.cast<int>());
+      plist.set(name, py::cast<int>(value));
     else if (py::isinstance<py::float_>(value))
-      plist.set(name, value.cast<double>());
+      plist.set(name, py::cast<double>(value));
     else if (py::isinstance<py::str>(value) || py::isinstance<py::bytes>(value))
-      plist.set(name, value.cast<std::string>());
+      plist.set(name, py::cast<std::string>(value));
     else if (py::isinstance<py::dict>(value))
       plist.set(name, dictToParametersList(py::reinterpret_borrow<py::dict>(value), pairs_as_limits));
     else if (py::isinstance<py::tuple>(value) || py::isinstance<py::list>(value))
@@ -101,7 +101,7 @@ namespace cepgen::python {
       } catch (const py::cast_error&) {
         throw CG_ERROR("python:dictToParametersList")
             << "Failed to convert the Python object stored with key '" << name
-            << "' into a parameter: " << py::repr(value).cast<std::string>() << ".";
+            << "' into a parameter: " << py::cast<std::string>(py::repr(value)) << ".";
       }
     }
     return out;
