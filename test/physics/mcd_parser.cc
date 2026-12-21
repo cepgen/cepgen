@@ -30,7 +30,7 @@ int main(int argc, char* argv[]) {
       .addOptionalArgument("input,i",
                            "path to the MCD file",
                            &path,
-                           cepgen::utils::env::get("CEPGEN_PATH") + "/External/mass_width_2023.txt")
+                           cepgen::utils::env::get("CEPGEN_PATH") + "/External/mass_width_2026.txt")
       .parse();
 
   pdg::MCDFileParser::parse(path);
