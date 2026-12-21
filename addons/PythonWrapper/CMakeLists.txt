@@ -14,14 +14,17 @@ if(${Python_VERSION_MAJOR} VERSION_GREATER_EQUAL 3)
 endif()
 
 find_package(pybind11 CONFIG QUIET)
-if(pybind11_FOUND)  # build the pybind11 Python binding module
-  message(NOTICE "Python bindings will be built")
-  pybind11_add_module(pycepgen NO_EXTRAS src/PythonWrapper.cpp src/PythonUtils.cpp)
-  target_link_libraries(pycepgen PRIVATE CepGen)
-  set_target_properties(pycepgen PROPERTIES CXX_VISIBILITY_PRESET default VISIBILITY_INLINES_HIDDEN OFF)
-  target_include_directories(pycepgen PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-  install(TARGETS pycepgen DESTINATION ${CMAKE_INSTALL_LIBDIR} COMPONENT python)
+if(NOT pybind11_FOUND)
+  message(WARNING "pybind11 was not found, the Python wrapper will not be built")
+  return()
 endif()
+
+#----- build the pybind11 Python binding module
+pybind11_add_module(pycepgen NO_EXTRAS src/PythonWrapper.cpp src/PythonUtils.cpp)
+target_link_libraries(pycepgen PRIVATE CepGen)
+set_target_properties(pycepgen PROPERTIES CXX_VISIBILITY_PRESET default VISIBILITY_INLINES_HIDDEN OFF)
+target_include_directories(pycepgen PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+install(TARGETS pycepgen DESTINATION ${CMAKE_INSTALL_LIBDIR} COMPONENT python)
 
 #----- build the object
 enable_testing()
@@ -34,10 +37,11 @@ cepgen_build(CepGenPython
             src/Functional.cpp
             src/Integrator.cpp
             src/ObjectPtr.cpp
+            src/Types.cpp
             src/Utils.cpp
     TESTS ${tests}
     LIBRARIES ${Python_LIBRARIES}
-    INCLUDES ${CMAKE_CURRENT_SOURCE_DIR} ${Python_INCLUDE_DIRS}
+    INCLUDES ${CMAKE_CURRENT_SOURCE_DIR} ${Python_INCLUDE_DIRS} ${pybind11_INCLUDE_DIRS}
     COMPONENT python)
 install(DIRECTORY CepGenPython
     DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
