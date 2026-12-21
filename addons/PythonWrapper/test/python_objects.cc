@@ -41,6 +41,10 @@ int main(int argc, char* argv[]) {
   TEST_TYPE(bool, false)
   TEST_TYPE(string, "Héhéhé, test @ ünıc0d€ 🐗"s)
   TEST_TYPE(cepgen::Limits, cepgen::Limits(-2., 3.1))
+  TEST_TYPE(vector<int>, (vector<int>{1, 2, 3}))
+  TEST_TYPE(vector<double>, (vector<double>{1., 2.5}))
+  TEST_TYPE(vector<string>, (vector<string>{"foo", "bar"}))
+  TEST_TYPE(vector<cepgen::Limits>, (vector<cepgen::Limits>{{0., 1.}, {1., 2.}}))
   TEST_TYPE(cepgen::ParametersList,
             cepgen::ParametersList()
                 .set("foo", 42)
