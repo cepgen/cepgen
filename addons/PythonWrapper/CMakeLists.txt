@@ -36,7 +36,6 @@ cepgen_build(CepGenPython
             src/Error.cpp
             src/Functional.cpp
             src/Integrator.cpp
-            src/ObjectPtr.cpp
             src/Types.cpp
             src/Utils.cpp
     TESTS ${tests}
