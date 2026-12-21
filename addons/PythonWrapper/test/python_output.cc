@@ -19,6 +19,7 @@
 // clang-format off
 #include "CepGenPython/Environment.h"
 #include "CepGenPython/Error.h"
+#include "CepGenPython/Types.h"
 #include "CepGenPython/Utils.h"
 // clang-format on
 #include <CepGen/Core/Exception.h>
@@ -55,21 +56,18 @@ int main(int argc, char* argv[]) {
     py << gen.runParameters();
   }
 
+  auto env = cepgen::python::Environment(cepgen::ParametersList{});  // has to outlive any Python exception
   try {
-    auto env = cepgen::python::Environment(cepgen::ParametersList{});
     const auto path = cepgen::python::pythonPath(output_file);
     env.setProgramName(path);
-    auto obj = cepgen::python::ObjectPtr::importModule(path);
-    CG_TEST(obj != nullptr, "Module import");
-    if (!obj)
-      return -1;
-    //CG_LOG << cepgen::python::ObjectPtr(PyObject_GenericGetDict(obj.get(), nullptr)).value<cepgen::ParametersList>();
-    auto proc = obj.attribute("process");
-    CG_TEST(proc != nullptr, "'process' attribute retrieval");
-    const auto proc_params = proc.value<cepgen::ParametersList>();
+    const auto obj = pybind11::module_::import(path.data());
+    CG_TEST(obj, "Module import");
+    CG_TEST(pybind11::hasattr(obj, "process"), "'process' attribute retrieval");
+    const auto proc_params = obj.attr("process").cast<cepgen::ParametersList>();
     CG_TEST_EQUAL(proc_params.name(), process, "Process name conservation");
-  } catch (const cepgen::python::Error& err) {
-    err.dump();
+  } catch (const std::exception& err) {
+    CG_LOG << err.what();
+    CG_TEST(false, "Module import");
   }
   {  // a single collection steered in place of a vector of collections (e.g. one form factors module for both beams)
     const auto ff_desc = cepgen::FormFactorsFactory::get().describeParameters("StandardDipole");
