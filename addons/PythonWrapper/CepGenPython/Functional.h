@@ -19,15 +19,16 @@
 #ifndef CepGenPython_Functional_h
 #define CepGenPython_Functional_h
 
+#include <pybind11/pybind11.h>
+
 #include "CepGen/Utils/Functional.h"
 #include "CepGenPython/Environment.h"
-#include "CepGenPython/ObjectPtr.h"
 
 namespace cepgen::python {
-  class Functional final : public utils::Functional {
+  class PYBIND11_EXPORT Functional final : public utils::Functional {
   public:
     explicit Functional(const ParametersList&);
-    explicit Functional(const ObjectPtr&);
+    explicit Functional(const pybind11::object&);
 
     static ParametersDescription description();
 
@@ -36,10 +37,12 @@ namespace cepgen::python {
     bool singleThreaded() const override { return true; }  ///< Python interpreter
 
   private:
-    const std::unique_ptr<Environment> environment_;
+    void parseArguments();  ///< Retrieve the list of arguments from the Python function definition
+
+    const std::unique_ptr<Environment> environment_;  // to be destroyed after all Python objects
     const std::string name_;
-    ObjectPtr mod_{nullptr};
-    ObjectPtr func_{nullptr};
+    pybind11::object mod_;
+    pybind11::object func_;
   };
 }  // namespace cepgen::python
 
