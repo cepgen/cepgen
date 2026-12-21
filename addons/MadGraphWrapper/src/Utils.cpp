@@ -20,6 +20,13 @@
 #error "*** MADGRAPH_BIN variable not set! ***"
 #endif
 
+// clang-format off
+#include "CepGenPython/Environment.h"
+#include "CepGenPython/Error.h"
+#include "CepGenPython/Types.h"
+#include "CepGenPython/Utils.h"
+// clang-format on
+
 #include <CepGen/Core/Exception.h>
 #include <CepGen/Physics/PDG.h>
 #include <CepGen/Utils/Caller.h>
@@ -32,9 +39,6 @@
 #include <random>
 
 #include "CepGenMadGraph/Utils.h"
-#include "CepGenPython/Environment.h"
-#include "CepGenPython/ObjectPtr.h"
-#include "CepGenPython/Utils.h"
 
 using namespace std::string_literals;
 
@@ -112,14 +116,16 @@ namespace cepgen::mg5amc {
         if (py_output.empty())
           throw CG_ERROR("MadGraphInterface:describeParticle")
               << "No output retrieved from MadGraph command '" << cmds << "'. See the possible message output above.";
-        if (const auto mod = python::ObjectPtr::defineModule("part", name_part_dict + "=" + py_output); mod) {
-          if (const auto part_prop = mod.attribute(name_part_dict); part_prop)
-            plist_part = part_prop.value<ParametersList>();
-        } else
-          throw CG_ERROR("MadGraphInterface:describeParticle")
-              << "Error while parsing the MadGraph python output for particle '" << particle_name << "' of model '"
-              << physics_model << ". Python output:\n"
-              << py_output;
+        try {
+          plist_part = python::defineModule("part", name_part_dict + "=" + py_output)
+                           .attr(name_part_dict.data())
+                           .cast<ParametersList>();
+        } catch (pybind11::error_already_set& error) {
+          error.restore();
+          throw PY_ERROR << "Error while parsing the MadGraph python output for particle '" << particle_name
+                         << "' of model '" << physics_model << ". Python output:\n"
+                         << py_output;
+        }
       } catch (const Exception& exc) {
         switch (particle_name[particle_name.size() - 1]) {
           case '+':
