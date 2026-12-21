@@ -27,7 +27,7 @@ Beam::Beam(const ParametersList& params)
     : SteeredObject(params),
       pdg_id_(steerAs<int, pdgid_t>("pdgId")),
       momentum_(Momentum::fromPxPyPzM(0., 0., steer<double>("pz"), PDG::get().mass(pdg_id_))) {
-  (*this).add("formFactors", form_factors_).add("partonFlux", flux_info_).add("elastic", elastic_);
+  (*this).add("formFactors", &Beam::form_factors_).add("partonFlux", &Beam::flux_info_).add("elastic", &Beam::elastic_);
 }
 
 ParametersDescription Beam::description() {

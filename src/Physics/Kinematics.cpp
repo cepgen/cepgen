@@ -23,7 +23,9 @@
 using namespace cepgen;
 using namespace std::string_literals;
 
-Kinematics::Kinematics(const ParametersList& params) : SteeredObject(params) {}
+Kinematics::Kinematics(const ParametersList& params) : SteeredObject(params) {
+  add("minFinalState"s, &Kinematics::minimum_final_state_);
+}
 
 void Kinematics::setParameters(const ParametersList& params) {
   SteeredObject::setParameters(params);
@@ -32,21 +34,12 @@ void Kinematics::setParameters(const ParametersList& params) {
 
   incoming_beams_.setParameters(params_);
   cuts_.setParameters(params_);
-  if (params_.has<std::vector<int> >("minFinalState"))  // outgoing particles definition
-    for (const auto& pdg : steer<std::vector<int> >("minFinalState"))
-      minimum_final_state_.emplace_back(static_cast<pdgid_t>(pdg));
-
   if (const auto kmr_grid_path = steerPath("kmrGridPath"); !kmr_grid_path.empty())  // grid path for gluon emission
     kmr::GluonGrid::get(ParametersList(params_).set("path", kmr_grid_path));
 }
 
 const ParametersList& Kinematics::parameters() const {
   params_ += incoming_beams_.parameters() + cuts_.parameters();
-  // minimum final state content
-  std::transform(minimum_final_state_.begin(),
-                 minimum_final_state_.end(),
-                 std::back_inserter(params_.operator[]<std::vector<int> >("minFinalState")),
-                 [](const auto& pdg) { return static_cast<int>(pdg); });
   return SteeredObject::parameters();
 }
 
@@ -55,5 +48,7 @@ ParametersDescription Kinematics::description() {
   desc += IncomingBeams::description();
   desc += CutsList::description();
   desc.add("kmrGridPath", ""s).setDescription("path to the KMR interpolation grid");
+  desc.add("minFinalState"s, std::vector<int>{})
+      .setDescription("minimum list of particle ids to find in the final state");
   return desc;
 }

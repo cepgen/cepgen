@@ -31,19 +31,19 @@ Central::Central() : SteeredObject(ParametersList{}) {}
 
 Central::Central(const ParametersList& params) : SteeredObject(params) {
   (*this)
-      .add("pt", pt_single)
-      .add("eta", eta_single)
-      .add("phi", phi_single)
-      .add("rapidity", rapidity_single)
-      .add("energy", energy_single)
-      .add("mass", mass_single)
-      .add("ptsum"s, pt_sum)
-      .add("etasum"s, eta_sum)
-      .add("energysum"s, energy_sum)
-      .add("invmass"s, mass_sum)
-      .add("ptdiff"s, pt_diff)
-      .add("dphi"s, phi_diff)
-      .add("rapiditydiff"s, rapidity_diff);
+      .add("pt", &Central::pt_single)
+      .add("eta", &Central::eta_single)
+      .add("phi", &Central::phi_single)
+      .add("rapidity", &Central::rapidity_single)
+      .add("energy", &Central::energy_single)
+      .add("mass", &Central::mass_single)
+      .add("ptsum"s, &Central::pt_sum)
+      .add("etasum"s, &Central::eta_sum)
+      .add("energysum"s, &Central::energy_sum)
+      .add("invmass"s, &Central::mass_sum)
+      .add("ptdiff"s, &Central::pt_diff)
+      .add("dphi"s, &Central::phi_diff)
+      .add("rapiditydiff"s, &Central::rapidity_diff);
   if (params.has<Limits>("phiptdiff"s)) {
     CG_WARNING("Central") << "'phiptdiff' parameter is deprecated! "s
                           << "Please use 'phidiff' instead."s;
@@ -93,7 +93,7 @@ ParametersDescription Central::description() {
 //------------------------------------------------------------------
 
 Initial::Initial(const ParametersList& params) : SteeredObject(params) {
-  (*this).add("q2", q2).add("qt", qt).add("phi", phi);
+  (*this).add("q2", &Initial::q2).add("qt", &Initial::qt).add("phi", &Initial::phi);
 }
 
 void Initial::setParameters(const ParametersList& params) {
@@ -137,7 +137,7 @@ ParametersDescription Initial::description() {
 //------------------------------------------------------------------
 
 Remnants::Remnants(const ParametersList& params) : SteeredObject(params) {
-  (*this).add("mx", mx).add("yj", yj).add("xi", xi);
+  (*this).add("mx", &Remnants::mx).add("yj", &Remnants::yj).add("xi", &Remnants::xi);
 }
 
 void Remnants::setParameters(const ParametersList& params) {

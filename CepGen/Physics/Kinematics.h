@@ -36,7 +36,8 @@ namespace cepgen {
     inline IncomingBeams& incomingBeams() { return incoming_beams_; }              ///< Beam/primary particle kinematics
     inline const IncomingBeams& incomingBeams() const { return incoming_beams_; }  ///< Beam/primary particle kinematics
 
-    inline const pdgids_t& minimumFinalState() const { return minimum_final_state_; }  ///< Minimum central particles
+    /// Minimum central particles
+    inline pdgids_t minimumFinalState() const { return pdgids_t(minimum_final_state_.begin(), minimum_final_state_.end()); }
 
     inline CutsList& cuts() { return cuts_; }              ///< Phase space cuts
     inline const CutsList& cuts() const { return cuts_; }  ///< Phase space cuts
@@ -44,7 +45,7 @@ namespace cepgen {
   private:
     IncomingBeams incoming_beams_{ParametersList()};  ///< Beam/primary particle's kinematics
     CutsList cuts_{ParametersList()};                 ///< Phase space cuts
-    pdgids_t minimum_final_state_;                    ///< Minimum list of particle ids to find in the final state
+    std::vector<int> minimum_final_state_;            ///< Minimum list of particle ids to find in the final state
   };
 }  // namespace cepgen
 
