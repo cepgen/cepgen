@@ -88,6 +88,14 @@ namespace {
         .def_property_readonly_static(
             "modules", [](const py::object&) { return Factory::get().modules(); }, "List of modules names");
   }
+
+  /// Python accessor to a kinematics quantity of the C++ process a Python process object is attached to
+  /// \note Only const member functions match this signature: for an overloaded accessor (e.g. pA), passing its
+  ///  address selects the read-only overload
+  template <typename R, typename C>
+  auto process_accessor(R (C::*accessor)() const) {
+    return [accessor](const cepgen::python::FactorisedProcessInterface& self) { return (self.process().*accessor)(); };
+  }
 }  // namespace
 
 /// Python interfacing module definition
@@ -222,75 +230,99 @@ PYBIND11_MODULE(pycepgen, module_) {
         return os.str();
       });
 
-  using cepgen::python::FactorisedProcessInterface;
-  // kinematics accessors are only valid once the object is attached to the C++ process integrated by CepGen
-  const auto forward = [](auto method) {
-    return [method](const FactorisedProcessInterface& self) { return (self.process().*method)(); };
-  };
-  using PyProc = cepgen::python::FactorisedProcess;
-  py::class_<FactorisedProcessInterface>(module,
-                                         "FactorisedProcess",
-                                         py::dynamic_attr(),
-                                         "base class for a parton-factorised process defined in Python\n\n"
-                                         "Derive from it, pass the central system content (PDG ids) to its "
-                                         "constructor, and implement computeFactorisedMatrixElement(self) -> float.")
+  py::class_<cepgen::python::FactorisedProcessInterface>(
+      module_,
+      "FactorisedProcess",
+      py::dynamic_attr(),
+      "base class for a parton-factorised process defined in Python\n\n"
+      "Derive from it, pass the central system content (PDG ids) to its "
+      "constructor, and implement computeFactorisedMatrixElement(self) -> float.")
       .def(py::init([](const py::dict& params, const std::vector<cepgen::spdgid_t>& central) {
-             return std::make_unique<FactorisedProcessInterface>(params.ptr(), central);
+             return std::make_unique<cepgen::python::FactorisedProcessInterface>(params.ptr(), central);
            }),
            py::arg("params") = py::dict(),
            py::arg("central") = std::vector<cepgen::spdgid_t>{})
       .def_property_readonly(
           "parameters",
-          [](const FactorisedProcessInterface& self) { return py::reinterpret_borrow<py::object>(self.parameters()); },
+          [](const cepgen::python::FactorisedProcessInterface& self) {
+            return py::reinterpret_borrow<py::object>(self.parameters());
+          },
           "process steering parameters (dictionary)")
-      .def_readwrite("central", &FactorisedProcessInterface::central, "central system content (PDG ids)")
+      .def_readwrite(
+          "central", &cepgen::python::FactorisedProcessInterface::central, "central system content (PDG ids)")
       .def_property_readonly(
           "attached",
-          [](const FactorisedProcessInterface& self) { return self.proxy != nullptr; },
+          [](const cepgen::python::FactorisedProcessInterface& self) { return self.proxy != nullptr; },
           "is this object attached to a CepGen process?")
       .def(
           "computeFactorisedMatrixElement",
-          [](const FactorisedProcessInterface&) -> double {
+          [](const cepgen::python::FactorisedProcessInterface&) -> double {
             throw py::type_error("computeFactorisedMatrixElement must be implemented by the derived process class");
           },
           "factorised matrix element (event weight) for the current phase space point")
       .def(
           "prepareFactorisedPhaseSpace",
-          [](const FactorisedProcessInterface&) {},
+          [](const cepgen::python::FactorisedProcessInterface&) {},
           "called once the process kinematics is set, before the integration")
-      .def("sqrtS", forward(&PyProc::pySqrtS), "two-beam centre of mass energy (GeV)")
-      .def("s", forward(&PyProc::pyS), "two-beam squared centre of mass energy (GeV^2)")
-      .def("shat", forward(&PyProc::pyShat), "partonic s-hat (GeV^2)")
-      .def("that", forward(&PyProc::pyThat), "partonic t-hat (GeV^2)")
-      .def("uhat", forward(&PyProc::pyUhat), "partonic u-hat (GeV^2)")
-      .def("wCM", forward(&PyProc::pyWCM), "two-parton centre of mass energy (GeV)")
-      .def("mA", forward(&PyProc::pyMA), "positive-z incoming beam particle mass (GeV)")
-      .def("mB", forward(&PyProc::pyMB), "negative-z incoming beam particle mass (GeV)")
-      .def("mX", forward(&PyProc::pyMX), "positive-z outgoing beam particle mass (GeV)")
-      .def("mY", forward(&PyProc::pyMY), "negative-z outgoing beam particle mass (GeV)")
-      .def("x1", forward(&PyProc::pyX1), "positive-z incoming parton longitudinal momentum fraction")
-      .def("x2", forward(&PyProc::pyX2), "negative-z incoming parton longitudinal momentum fraction")
-      .def("t1", forward(&PyProc::pyT1), "positive-z incoming parton virtuality (GeV^2)")
-      .def("t2", forward(&PyProc::pyT2), "negative-z incoming parton virtuality (GeV^2)")
-      .def("q1", forward(&PyProc::pyQ1), "positive-z incoming parton 4-momentum")
-      .def("q2", forward(&PyProc::pyQ2), "negative-z incoming parton 4-momentum")
-      .def("pA", forward(&PyProc::pyPA), "positive-z incoming beam particle 4-momentum")
-      .def("pB", forward(&PyProc::pyPB), "negative-z incoming beam particle 4-momentum")
-      .def("pX", forward(&PyProc::pyPX), "positive-z outgoing beam particle 4-momentum")
-      .def("pY", forward(&PyProc::pyPY), "negative-z outgoing beam particle 4-momentum")
+      .def("sqrtS", process_accessor(&cepgen::python::FactorisedProcess::sqrtS), "two-beam centre of mass energy (GeV)")
+      .def("s",
+           process_accessor(&cepgen::python::FactorisedProcess::s),
+           "two-beam squared centre of mass energy (GeV^2)")
+      .def("shat", process_accessor(&cepgen::python::FactorisedProcess::shat), "partonic s-hat (GeV^2)")
+      .def("that", process_accessor(&cepgen::python::FactorisedProcess::that), "partonic t-hat (GeV^2)")
+      .def("uhat", process_accessor(&cepgen::python::FactorisedProcess::uhat), "partonic u-hat (GeV^2)")
+      .def("wCM", process_accessor(&cepgen::python::FactorisedProcess::wCM), "two-parton centre of mass energy (GeV)")
+      .def("mA",
+           process_accessor(&cepgen::python::FactorisedProcess::mA),
+           "positive-z incoming beam particle mass (GeV)")
+      .def("mB",
+           process_accessor(&cepgen::python::FactorisedProcess::mB),
+           "negative-z incoming beam particle mass (GeV)")
+      .def("mX",
+           process_accessor(&cepgen::python::FactorisedProcess::mX),
+           "positive-z outgoing beam particle mass (GeV)")
+      .def("mY",
+           process_accessor(&cepgen::python::FactorisedProcess::mY),
+           "negative-z outgoing beam particle mass (GeV)")
+      .def("x1",
+           process_accessor(&cepgen::python::FactorisedProcess::x1),
+           "positive-z incoming parton longitudinal momentum fraction")
+      .def("x2",
+           process_accessor(&cepgen::python::FactorisedProcess::x2),
+           "negative-z incoming parton longitudinal momentum fraction")
+      .def("t1",
+           process_accessor(&cepgen::python::FactorisedProcess::t1),
+           "positive-z incoming parton virtuality (GeV^2)")
+      .def("t2",
+           process_accessor(&cepgen::python::FactorisedProcess::t2),
+           "negative-z incoming parton virtuality (GeV^2)")
+      .def("q1", process_accessor(&cepgen::python::FactorisedProcess::q1), "positive-z incoming parton 4-momentum")
+      .def("q2", process_accessor(&cepgen::python::FactorisedProcess::q2), "negative-z incoming parton 4-momentum")
+      .def("pA",
+           process_accessor(&cepgen::python::FactorisedProcess::pA),
+           "positive-z incoming beam particle 4-momentum")
+      .def("pB",
+           process_accessor(&cepgen::python::FactorisedProcess::pB),
+           "negative-z incoming beam particle 4-momentum")
+      .def("pX",
+           process_accessor(&cepgen::python::FactorisedProcess::pX),
+           "positive-z outgoing beam particle 4-momentum")
+      .def("pY",
+           process_accessor(&cepgen::python::FactorisedProcess::pY),
+           "negative-z outgoing beam particle 4-momentum")
       .def(
           "pc",
-          [](const FactorisedProcessInterface& self, size_t i) { return self.process().pyPc(i); },
+          [](const cepgen::python::FactorisedProcessInterface& self, size_t i) { return self.process().pc(i); },
           py::arg("i"),
           "i-th central particle 4-momentum")
       .def(
           "alphaEM",
-          [](const FactorisedProcessInterface& self, double q) { return self.process().pyAlphaEM(q); },
+          [](const cepgen::python::FactorisedProcessInterface& self, double q) { return self.process().alphaEM(q); },
           py::arg("q"),
           "electromagnetic running coupling at scale q (GeV)")
       .def(
           "alphaS",
-          [](const FactorisedProcessInterface& self, double q) { return self.process().pyAlphaS(q); },
+          [](const cepgen::python::FactorisedProcessInterface& self, double q) { return self.process().alphaS(q); },
           py::arg("q"),
           "strong running coupling at scale q (GeV)");
 }

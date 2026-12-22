@@ -50,7 +50,7 @@ namespace cepgen::python {
     /// Process steering parameters, as passed to the constructor
     PyObject* parameters() const { return parameters_; }
     /// C++ process this Python object is attached to (throws if not yet attached)
-    FactorisedProcess& process() const;
+    const FactorisedProcess& process() const;  ///< (read-only: only the const accessors are reachable)
 
     std::vector<spdgid_t> central;      ///< Central system content (PDG ids)
     FactorisedProcess* proxy{nullptr};  ///< C++ process integrated by CepGen
@@ -72,30 +72,30 @@ namespace cepgen::python {
 
     static ParametersDescription description();
 
-    //--- public accessors to the phase space point, as used by the Python bindings
-    inline double pySqrtS() const { return sqrtS(); }
-    inline double pyS() const { return s(); }
-    inline double pyShat() const { return shat(); }
-    inline double pyThat() const { return that(); }
-    inline double pyUhat() const { return uhat(); }
-    inline double pyWCM() const { return wCM(); }
-    inline double pyMA() const { return mA(); }
-    inline double pyMB() const { return mB(); }
-    inline double pyMX() const { return mX(); }
-    inline double pyMY() const { return mY(); }
-    inline double pyX1() const { return x1(); }
-    inline double pyX2() const { return x2(); }
-    inline double pyT1() const { return t1(); }
-    inline double pyT2() const { return t2(); }
-    inline const Momentum& pyQ1() const { return q1(); }
-    inline const Momentum& pyQ2() const { return q2(); }
-    inline const Momentum& pyPA() const { return pA(); }
-    inline const Momentum& pyPB() const { return pB(); }
-    inline const Momentum& pyPX() const { return pX(); }
-    inline const Momentum& pyPY() const { return pY(); }
-    inline const Momentum& pyPc(size_t i) const { return pc(i); }
-    inline double pyAlphaEM(double q) const { return alphaEM(q); }
-    inline double pyAlphaS(double q) const { return alphaS(q); }
+    //--- phase space point accessors (protected in the base classes), made public for the Python bindings
+    using proc::FactorisedProcess::alphaEM;
+    using proc::FactorisedProcess::alphaS;
+    using proc::FactorisedProcess::mA;
+    using proc::FactorisedProcess::mB;
+    using proc::FactorisedProcess::mX;
+    using proc::FactorisedProcess::mY;
+    using proc::FactorisedProcess::pA;
+    using proc::FactorisedProcess::pB;
+    using proc::FactorisedProcess::pc;
+    using proc::FactorisedProcess::pX;
+    using proc::FactorisedProcess::pY;
+    using proc::FactorisedProcess::q1;
+    using proc::FactorisedProcess::q2;
+    using proc::FactorisedProcess::s;
+    using proc::FactorisedProcess::shat;
+    using proc::FactorisedProcess::sqrtS;
+    using proc::FactorisedProcess::t1;
+    using proc::FactorisedProcess::t2;
+    using proc::FactorisedProcess::that;
+    using proc::FactorisedProcess::uhat;
+    using proc::FactorisedProcess::wCM;
+    using proc::FactorisedProcess::x1;
+    using proc::FactorisedProcess::x2;
 
   private:
     void prepareFactorisedPhaseSpace() override;
@@ -106,7 +106,7 @@ namespace cepgen::python {
     std::unique_ptr<PythonObjects> objects_;          ///< Collection of additional objects
   };
 
-  inline FactorisedProcess& FactorisedProcessInterface::process() const {
+  inline const FactorisedProcess& FactorisedProcessInterface::process() const {
     if (!proxy)
       throw pybind11::value_error(
           "This Python process is not attached to a CepGen process: kinematics quantities are only available "
