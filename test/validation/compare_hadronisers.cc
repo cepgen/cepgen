@@ -30,28 +30,12 @@
 using namespace std;
 using namespace std::string_literals;
 
-namespace {
-  /// Bins of uniform width in log-scale
-  vector<double> logBins(size_t num_bins, double min, double max) {
-    vector<double> bins;
-    for (size_t i = 0; i <= num_bins; ++i)
-      bins.emplace_back(min * pow(max / min, static_cast<double>(i) / num_bins));
-    return bins;
-  }
-  /// Bins centred on integers: unit width for the lowest multiplicities, and increasing with it above
-  vector<double> multiplicityBins(double max_multiplicity) {
-    vector<double> bins{0.5};
-    while (bins.back() < max_multiplicity)
-      bins.emplace_back(bins.back() + max(1., floor(0.1 * bins.back())));
-    return bins;
-  }
-}  // namespace
-
 /// Compare the stable products of a dissociated proton for all remnants fragmentation algorithms, in single-dissociative
 /// dilepton production events
 int main(int argc, char* argv[]) {
   int num_gen, num_threads;
-  double sqrt_s, pt_min, eta_max;
+  double sqrt_s, pt_min;
+  cepgen::Limits eta_range;
   vector<string> hadronisers;
   string filename, plotter;
   cepgen::ArgumentsParser(argc, argv)
@@ -63,7 +47,7 @@ int main(int argc, char* argv[]) {
       .addOptionalArgument("num-threads,t", "number of threads to generate events", &num_threads, 1)
       .addOptionalArgument("sqrts,s", "centre of mass energy (in GeV)", &sqrt_s, 14.e3)
       .addOptionalArgument("ptmin", "minimum lepton pT (in GeV)", &pt_min, 25.)
-      .addOptionalArgument("etamax", "maximum lepton |eta|", &eta_max, 2.5)
+      .addOptionalArgument("eta", "lepton eta range", &eta_range, cepgen::Limits{-2.5, 2.5})
       .addOptionalArgument("plotter,p", "type of plotter to user", &plotter, "root")
       .addOptionalArgument("filename,f", "output base filename", &filename, "validation/comparison_hadronisers_")
       .parse();
@@ -71,12 +55,15 @@ int main(int argc, char* argv[]) {
   struct comparison_t final : cepgen::validation::Comparator {
     using cepgen::validation::Comparator::Comparator;
     void initialise() override {
+      using cepgen::utils::Hist1D;
       using Mode = cepgen::utils::Drawer::Mode;
-      (*this)
-          .book("mult", "$N_{fragments}$", "", cepgen::utils::Hist1D(multiplicityBins(300.)))
-          .book("pt", "$p_{T}^{fragment}$", "GeV", cepgen::utils::Hist1D(logBins(50, 0.05, 100.)))
-          .book("eta", "$\\eta^{fragment}$", "", cepgen::utils::Hist1D(50, {-5., 20.}))
-          .book("phi", "$\\phi^{fragment}/\\pi$", "", cepgen::utils::Hist1D(50, {0., 2.}));
+      set<double> mult_bins;  // increasing bin widths, with all edges between two consecutive integers
+      for (const auto& mult : cepgen::Limits{0.5, 300.}.generate(51, true))
+        mult_bins.insert(floor(mult) + 0.5);
+      book("mult", "$N_{fragments}$", "", Hist1D(vector(mult_bins.begin(), mult_bins.end())));
+      book("pt", "$p_{T}^{fragment}$", "GeV", Hist1D(cepgen::Limits{0.05, 100.}.generate(51, true)));
+      book("eta", "$\\eta^{fragment}$", "", Hist1D(50, {-5., 20.}));
+      book("phi", "$\\phi^{fragment}/\\pi$", "", Hist1D(50, {0., 2.}));
       for (const auto& plot : {"mult", "pt", "eta", "phi"})
         drawMode(plot) |= Mode::ratio;
       for (const auto& plot : {"mult", "pt"})
@@ -132,7 +119,7 @@ int main(int argc, char* argv[]) {
                                                   .set<double>("sqrtS", sqrt_s)
                                                   .set<int>("mode", 3 /* inelastic-elastic */)
                                                   .set<double>("ptmin", pt_min)
-                                                  .set<cepgen::Limits>("eta", {-eta_max, eta_max}));
+                                                  .set("eta", eta_range));
     auto hadroniser = cepgen::EventModifierFactory::get().build(algorithm);
     if (algorithm == "sherpa")
       // same definition of stable particles for all algorithms: only Sherpa keeps K0S and hyperons undecayed by default
