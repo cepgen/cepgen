@@ -160,14 +160,17 @@ namespace cepgen::validation {
         cepgen::utils::DrawableColl coll;
         for (auto& gr : plot.second) {
           std::string chi2_info;
-          if (gr.first != ref_sample_) {  // do not compute chi^2 test for reference sample
+          if (chi2_tests_ && gr.first != ref_sample_) {  // do not compute chi^2 test for reference sample
             size_t ndf;
             const auto chi2 = gr.second.chi2test(plot.second.at(ref_sample_), ndf);
             chi2_info = cepgen::utils::format(", $\\chi^{2}$/ndf = %g/%zu", chi2, ndf);
             chi2_tests[plot.first][gr.first] = std::make_pair(chi2, ndf);
           }
           gr.second.setTitle(std::string(gr.first + chi2_info));
-          coll.emplace_back(&gr.second);
+          if (gr.first == ref_sample_)  // the first object is used as a denominator for the ratio plots
+            coll.insert(coll.begin(), &gr.second);
+          else
+            coll.emplace_back(&gr.second);
         }
         plt->draw(coll, path_tmpl_ + plot.first, top_label_, m_draw_modes_[plot.first]);
       }
