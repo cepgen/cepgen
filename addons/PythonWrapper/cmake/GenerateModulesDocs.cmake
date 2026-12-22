@@ -16,7 +16,9 @@ macro(cepgen_generate_python_descriptions)
       "# \\defgroup ${ARG_NAME} ${ARG_NAME} modules steering\n"
       "# \\ingroup python ${ARG_NAME}\n\n"
       "# Automatically generated collection of ${ARG_NAME} Python modules definitions"
-      " for the steering of '${ARG_CATEGORIES}' category(ies).")
+      " for the steering of '${ARG_CATEGORIES}' category(ies).\n\n"
+      "# also look for user-defined modules of this collection in other locations (e.g. the 'python/' directory)\n"
+      "__path__ = __import__('pkgutil').extend_path(__path__, __name__)")
     foreach(_mod ${modules})
         string(STRIP ${_mod} mod_name)
         execute_process(COMMAND ${MODULE_DOC_EXE}
