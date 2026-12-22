@@ -24,6 +24,7 @@
 #include <CepGen/Modules/StructureFunctionsFactory.h>
 #include <CepGen/PartonFluxes/CollinearFlux.h>
 #include <CepGen/PartonFluxes/KTFlux.h>
+#include <CepGen/Physics/Momentum.h>
 #include <CepGen/Physics/PDG.h>
 #include <CepGen/StructureFunctions/Parameterisation.h>
 #include <CepGen/StructureFunctions/SigmaRatio.h>
@@ -46,13 +47,13 @@ namespace {
 
   /// Expose the modules builder of a factory
   template <typename Factory>
-  void expose_builder(py::module_& module, const char* name, const char* description) {
+  void expose_builder(py::module_& module_, const char* name, const char* description) {
     const auto describe = [](const auto& mod) {
       std::ostringstream os;
       os << Factory::get().describeParameters(mod);
       return os.str();
     };
-    singleton_class<Factory>(module, name, description)
+    singleton_class<Factory>(module_, name, description)
         .def_static(
             "build",
             [](const std::string& mod, const py::dict& params) {
@@ -88,7 +89,7 @@ namespace {
 }  // namespace
 
 /// Python interfacing module definition
-PYBIND11_MODULE(pycepgen, module) {
+PYBIND11_MODULE(pycepgen, module_) {
   cepgen::initialise();
   // fatal errors are translated into Python exceptions, and should not terminate the Python session
   cepgen::Exception::setFatalHandler([] {});
@@ -103,7 +104,7 @@ PYBIND11_MODULE(pycepgen, module) {
     }
   });
 
-  py::class_<cepgen::Steerable>(module, "_Steerable", "base steerable object")
+  py::class_<cepgen::Steerable>(module_, "_Steerable", "base steerable object")
       .def_property(
           "parameters",
           [](const cepgen::Steerable& steerable) {
@@ -117,29 +118,29 @@ PYBIND11_MODULE(pycepgen, module) {
           "Module name");
 
   py::class_<cepgen::strfun::Parameterisation, cepgen::Steerable>(
-      module, "_StructureFunctions", "nucleon structure functions modelling")
+      module_, "_StructureFunctions", "nucleon structure functions modelling")
       .def("F2", &cepgen::strfun::Parameterisation::F2)
       .def("FL", &cepgen::strfun::Parameterisation::FL)
       .def("F1", &cepgen::strfun::Parameterisation::F1);
 
   expose_builder<cepgen::StructureFunctionsFactory>(
-      module, "StructureFunctions", "nucleon structure functions modellings builder");
+      module_, "StructureFunctions", "nucleon structure functions modellings builder");
 
   py::class_<cepgen::sigrat::Parameterisation, cepgen::Steerable>(
-      module, "_SigmaRatio", "L/T cross section ratio modelling")
+      module_, "_SigmaRatio", "L/T cross section ratio modelling")
       .def("__call__", [](const cepgen::sigrat::Parameterisation& parameterisation, double xbj, double q2) {
         double uncertainty{0.};
         const auto sigma_ratio = parameterisation(xbj, q2, uncertainty);
         return py::make_tuple(sigma_ratio, uncertainty);
       });
 
-  expose_builder<cepgen::SigmaRatiosFactory>(module, "SigmaRatios", "L/T cross section ratio modellings builder");
+  expose_builder<cepgen::SigmaRatiosFactory>(module_, "SigmaRatios", "L/T cross section ratio modellings builder");
 
   py::class_<cepgen::formfac::Parameterisation, cepgen::Steerable>(
-      module, "_FormFactors", "nucleon electromagnetic form factors modelling")
+      module_, "_FormFactors", "nucleon electromagnetic form factors modelling")
       .def("__call__", &cepgen::formfac::Parameterisation::operator(), py::return_value_policy::reference_internal);
 
-  py::class_<cepgen::formfac::FormFactors>(module, "FormFactorsValues", "nucleon electromagnetic form factors values")
+  py::class_<cepgen::formfac::FormFactors>(module_, "FormFactorsValues", "nucleon electromagnetic form factors values")
       .def(py::init<>())
       .def_readonly("FE", &cepgen::formfac::FormFactors::FE, "Electric form factor")
       .def_readonly("FM", &cepgen::formfac::FormFactors::FM, "Magnetic form factor")
@@ -147,9 +148,9 @@ PYBIND11_MODULE(pycepgen, module) {
       .def_readonly("GM", &cepgen::formfac::FormFactors::GM, "Sachs magnetic form factor");
 
   expose_builder<cepgen::FormFactorsFactory>(
-      module, "FormFactors", "nucleon electromagnetic form factors modellings builder");
+      module_, "FormFactors", "nucleon electromagnetic form factors modellings builder");
 
-  py::class_<cepgen::PartonFlux, cepgen::Steerable>(module, "_PartonFlux", "generic parton flux evaluator")
+  py::class_<cepgen::PartonFlux, cepgen::Steerable>(module_, "_PartonFlux", "generic parton flux evaluator")
       .def_property_readonly("partonPdgId", &cepgen::PartonFlux::partonPdgId)
       .def_property_readonly("fragmenting", &cepgen::PartonFlux::fragmenting)
       .def_property_readonly("ktFactorised", &cepgen::PartonFlux::ktFactorised)
@@ -163,22 +164,57 @@ PYBIND11_MODULE(pycepgen, module) {
           "Expose the flux evaluator object from its type");
 
   py::class_<cepgen::CollinearFlux, cepgen::PartonFlux>(
-      module, "_CollinearFlux", "fractional momentum/virtuality-dependent parton flux evaluator")
+      module_, "_CollinearFlux", "fractional momentum/virtuality-dependent parton flux evaluator")
       .def("fluxMX2", &cepgen::CollinearFlux::fluxMX2)
       .def("fluxQ2", &cepgen::CollinearFlux::fluxQ2);
 
-  expose_builder<cepgen::CollinearFluxFactory>(module, "CollinearFluxes", "collinear parton fluxes builder");
+  expose_builder<cepgen::CollinearFluxFactory>(module_, "CollinearFluxes", "collinear parton fluxes builder");
 
   py::class_<cepgen::KTFlux, cepgen::PartonFlux>(
-      module, "_KTFlux", "fractional momentum/(transverse-longitudinal) virtuality-dependent parton flux evaluator")
+      module_, "_KTFlux", "fractional momentum/(transverse-longitudinal) virtuality-dependent parton flux evaluator")
       .def("fluxMX2", &cepgen::KTFlux::fluxMX2)
       .def("fluxQ2", &cepgen::KTFlux::fluxQ2);
 
-  expose_builder<cepgen::KTFluxFactory>(module, "KTFluxes", "kt-factorised parton fluxes builder");
+  expose_builder<cepgen::KTFluxFactory>(module_, "KTFluxes", "kt-factorised parton fluxes builder");
 
-  singleton_class<cepgen::PDG>(module, "PDG", "collection of particle definitions and properties")
+  singleton_class<cepgen::PDG>(module_, "PDG", "collection of particle definitions and properties")
       .def_static("colours", [](cepgen::pdgid_t pdgid) { return cepgen::PDG::get().colours(pdgid); })
       .def_static("mass", [](cepgen::pdgid_t pdgid) { return cepgen::PDG::get().mass(pdgid); })
       .def_static("width", [](cepgen::pdgid_t pdgid) { return cepgen::PDG::get().width(pdgid); })
       .def_static("charge", [](cepgen::pdgid_t pdgid) { return cepgen::PDG::get().charge(pdgid); });
+
+  py::class_<cepgen::Momentum>(module_, "Momentum", "a four-momentum (in GeV)")
+      .def(py::init<double, double, double, double>(),
+           py::arg("px") = 0.,
+           py::arg("py") = 0.,
+           py::arg("pz") = 0.,
+           py::arg("energy") = -1.)
+      .def_static("fromPtEtaPhiM", &cepgen::Momentum::fromPtEtaPhiM)
+      .def_static("fromPxPyPzE", &cepgen::Momentum::fromPxPyPzE)
+      .def_static("fromPxPyPzM", &cepgen::Momentum::fromPxPyPzM)
+      .def_property_readonly("px", &cepgen::Momentum::px)
+      .def_property_readonly("py", &cepgen::Momentum::py)
+      .def_property_readonly("pz", &cepgen::Momentum::pz)
+      .def_property_readonly("energy", &cepgen::Momentum::energy)
+      .def_property_readonly("p", &cepgen::Momentum::p)
+      .def_property_readonly("pt", &cepgen::Momentum::pt)
+      .def_property_readonly("mass", &cepgen::Momentum::mass)
+      .def_property_readonly("mass2", &cepgen::Momentum::mass2)
+      .def_property_readonly("theta", &cepgen::Momentum::theta)
+      .def_property_readonly("phi", &cepgen::Momentum::phi)
+      .def_property_readonly("eta", &cepgen::Momentum::eta)
+      .def_property_readonly("rapidity", &cepgen::Momentum::rapidity)
+      .def("threeProduct", &cepgen::Momentum::threeProduct)
+      .def("fourProduct", &cepgen::Momentum::fourProduct)
+      .def("__add__", [](const cepgen::Momentum& a, const cepgen::Momentum& b) { return a + b; })
+      .def("__sub__", [](const cepgen::Momentum& a, const cepgen::Momentum& b) { return a - b; })
+      .def("__neg__", [](const cepgen::Momentum& a) { return -a; })
+      .def("__mul__", [](const cepgen::Momentum& a, double b) { return a * b; })
+      .def("__rmul__", [](const cepgen::Momentum& a, double b) { return b * a; })
+      .def("__repr__", [](const cepgen::Momentum& mom) {
+        std::ostringstream os;
+        os << "Momentum(px=" << mom.px() << ", py=" << mom.py() << ", pz=" << mom.pz() << ", energy=" << mom.energy()
+           << ")";
+        return os.str();
+      });
 }
