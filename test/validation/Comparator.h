@@ -39,6 +39,8 @@
 #include "CepGen/Utils/String.h"
 
 namespace cepgen::validation {
+  using namespace std::string_literals;
+
   class Comparator : public SteeredObject<Comparator> {
   public:
     explicit Comparator(Generator& gen, const ParametersList& params)
@@ -48,6 +50,7 @@ namespace cepgen::validation {
           path_tmpl_(steer<std::string>("pathTemplate")),
           num_events_(steer<int>("numEvents")),
           num_threads_(steer<int>("numThreads")),
+          chi2_tests_(steer<bool>("chi2Tests")),
           bar_(num_events_) {
       bar_.setTimer();  // enable the time counter in progress bar
     }
@@ -59,6 +62,17 @@ namespace cepgen::validation {
         CG_ERROR("Comparator") << "Caught exception while finalising the comparison:\n" << err.what();
       }
     }
+
+    static ParametersDescription description() {
+      auto desc = ParametersDescription();
+      desc.add("topLabel", ""s);
+      desc.add("pathTemplate", "."s);
+      desc.add("numEvents", 10000);
+      desc.add("numThreads", 4);
+      desc.add("chi2Tests", true);
+      return desc;
+    }
+
     virtual void initialise() = 0;
     /// Add a monitorable distribution to the stack to be analysed
     inline Comparator& book(const std::string& name,
@@ -216,6 +230,7 @@ namespace cepgen::validation {
     const std::string top_label_, path_tmpl_;
     const int num_events_;
     const int num_threads_;
+    const bool chi2_tests_;  ///< Compute the chi^2 tests with respect to the reference sample?
     utils::ProgressBar bar_;
 
     bool initialised_{false};
