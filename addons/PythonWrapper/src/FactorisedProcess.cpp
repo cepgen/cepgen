@@ -23,6 +23,8 @@
 #include "CepGenPython/Types.h"
 // clang-format on
 
+#include <cstdio>
+
 #include "CepGen/Core/Exception.h"
 #include "CepGen/Modules/ProcessFactory.h"
 #include "CepGen/Utils/RandomGenerator.h"
@@ -84,16 +86,16 @@ FactorisedProcess::FactorisedProcess(const ParametersList& params)
 }
 
 FactorisedProcess::~FactorisedProcess() {
-  if (!Py_IsInitialized())  // interpreter already gone: nothing to release safely
-    return;
-  py::gil_scoped_acquire gil;
-  if (objects_->instance) {
-    try {
+  try {
+    if (!Py_IsInitialized())  // interpreter already gone: nothing to release safely
+      return;
+    const py::gil_scoped_acquire gil;
+    if (objects_->instance && py::isinstance<FactorisedProcessInterface>(objects_->instance))
       py::cast<FactorisedProcessInterface&>(objects_->instance).proxy = nullptr;  // if the Python object outlives us
-    } catch (const py::cast_error&) {
-    }
+    objects_.reset();  // release all Python references while the GIL is held
+  } catch (...) {  // a destructor should never throw
+    std::fputs("Failed to release the Python objects of a Python-defined process.\n", stderr);
   }
-  objects_.reset();  // release all Python references while the GIL is held
 }
 
 cepgen::proc::ProcessPtr FactorisedProcess::clone() const { return std::make_unique<FactorisedProcess>(parameters()); }
