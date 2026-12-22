@@ -134,5 +134,20 @@ class TestPartonFluxes(unittest.TestCase):
         self.assertTrue(isinstance(collinear.partonPdgId, int))
 
 
+class TestMomentum(unittest.TestCase):
+    def test_kinematics(self):
+        mom = cg.Momentum.fromPxPyPzM(3., 4., 12., 0.)
+        self.assertTrue(math.isclose(mom.pt, 5., rel_tol=1.e-9))
+        self.assertTrue(math.isclose(mom.p, 13., rel_tol=1.e-9))
+        self.assertTrue(math.isclose(mom.energy, 13., rel_tol=1.e-9))
+    def test_operators(self):
+        mom1, mom2 = cg.Momentum(1., 2., 3., 10.), cg.Momentum(-1., -2., 3., 10.)
+        total = mom1 + mom2
+        self.assertEqual((total.px, total.py, total.pz, total.energy), (0., 0., 6., 20.))
+        self.assertTrue(math.isclose(total.mass2, 20.**2 - 6.**2, rel_tol=1.e-9))
+        self.assertTrue(math.isclose(mom1.fourProduct(mom2), 100. - (-1. - 4. + 9.), rel_tol=1.e-9))
+        self.assertEqual((2. * mom1).energy, 20.)
+
+
 if __name__ == '__main__':
     unittest.main()
