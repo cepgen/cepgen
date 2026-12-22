@@ -37,6 +37,7 @@ jobs:
 
     - name: 'CMake configuration'
       run: |
+        git config --global --add safe.directory "$GITHUB_WORKSPACE"
         git config --global --add safe.directory /Package
         cmake -GNinja -B ${{ env.CEPGEN_PATH }} \
               -DCMAKE_INSTALL_PREFIX=/Package/install \
