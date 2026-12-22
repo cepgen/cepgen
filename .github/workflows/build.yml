@@ -134,6 +134,9 @@ jobs:
       run: |
         echo "PYTHONPATH=${{ env.CEPGEN_PATH }}:$PYTHONPATH" >> $GITHUB_ENV
         ctest -j 10 -C ${{ env.BUILD_TYPE }} -LE "unstable" -R "validation_*" --output-on-failure
+    - name: 'Record the provenance of the validation plots'
+      run: |
+        printf '{"commit": "%s", "runId": "%s", "date": "%s"}\n' "${{ github.sha }}" "${{ github.run_id }}" "$(date -u +'%Y-%m-%d %H:%M UTC')" > ${{ env.CEPGEN_PATH }}/validation/run.json
     - name: 'Compress environment'
       run: |
         tar cvfz validation-environment.tar.gz ${{ env.CEPGEN_PATH }}/validation/

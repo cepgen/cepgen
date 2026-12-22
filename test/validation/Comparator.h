@@ -19,6 +19,16 @@
 #ifndef CepGen_Validation_Comparator_h
 #define CepGen_Validation_Comparator_h
 
+#include <cmath>
+#include <fstream>
+
+#if __has_include(<boost/json/src.hpp>)
+// header-only Boost.JSON, for the comparison summaries; to be included in a single translation unit, as each validation
+// executable is built from one source file
+#include <boost/json/src.hpp>
+#define CEPGEN_VALIDATION_MANIFEST
+#endif
+
 #include "CepGen/Core/Exception.h"
 #include "CepGen/Core/SteeredObject.h"
 #include "CepGen/Generator.h"
@@ -69,7 +79,9 @@ namespace cepgen::validation {
         initialised_ = true;
       }
       addSample(sample_name);
-      weight_ = static_cast<double>(gen_.computeXsection()) / num_events_;
+      const auto cross_section = gen_.computeXsection();
+      cross_sections_[this_sample_] = cross_section;
+      weight_ = static_cast<double>(cross_section) / num_events_;
       gen_.generate(
           num_events_,
           [this](const Event& event, size_t event_id) {
@@ -127,6 +139,7 @@ namespace cepgen::validation {
       if (plotter.empty())
         return;
       auto plt = cepgen::DrawerFactory::get().build(plotter.set<std::string>("format", "png,pdf"));
+      std::map<std::string, std::map<std::string, std::pair<double, size_t> > > chi2_tests;  // plot -> sample -> test
       for (auto& plot : m_hist1ds_) {
         for (auto& gr : plot.second)
           gr.second.scale(1., true);  // differential cross section (labels are in pb/unit)
@@ -137,15 +150,64 @@ namespace cepgen::validation {
             size_t ndf;
             const auto chi2 = gr.second.chi2test(plot.second.at(ref_sample_), ndf);
             chi2_info = cepgen::utils::format(", $\\chi^{2}$/ndf = %g/%zu", chi2, ndf);
+            chi2_tests[plot.first][gr.first] = std::make_pair(chi2, ndf);
           }
           gr.second.setTitle(std::string(gr.first + chi2_info));
           coll.emplace_back(&gr.second);
         }
         plt->draw(coll, path_tmpl_ + plot.first, top_label_, m_draw_modes_[plot.first]);
       }
+      writeManifest(chi2_tests);
     }
 
   private:
+    /// Write a JSON summary of this comparison (samples, cross sections, plots, and chi^2 tests) along with the plots,
+    /// e.g. to be used by the CepGen website for the publication of all validation plots
+    void writeManifest(
+        const std::map<std::string, std::map<std::string, std::pair<double, size_t> > >& chi2_tests) const {
+#ifdef CEPGEN_VALIDATION_MANIFEST
+      namespace json = boost::json;
+      const auto number = [](double value) -> json::value {  // JSON has no representation for non-finite numbers
+        return std::isfinite(value) ? json::value(value) : json::value(nullptr);
+      };
+      const auto file_base = path_tmpl_.substr(path_tmpl_.find_last_of('/') + 1);  // relative to the plots directory
+      json::array samples;
+      for (const auto& sample : samples_) {
+        json::object sample_info{{ "name", sample }};
+        if (const auto it = cross_sections_.find(sample); it != cross_sections_.end()) {
+          sample_info["xsec"] = number(it->second);
+          sample_info["xsecUncertainty"] = number(it->second.uncertainty());
+        }
+        samples.emplace_back(std::move(sample_info));
+      }
+      json::array plots;
+      for (const auto& [name, tmpl] : m_hist1d_tmpl_) {
+        json::object tests;
+        if (const auto it = chi2_tests.find(name); it != chi2_tests.end())
+          for (const auto& [sample, test] : it->second)
+            tests[sample] = json::object{{"chi2", number(test.first)}, { "ndf", test.second }};
+        plots.emplace_back(json::object{{"name", name},
+                                        {"label", tmpl.xAxis().label()},
+                                        {"png", file_base + name + ".png"},
+                                        {"pdf", file_base + name + ".pdf"},
+                                        { "chi2",
+                                          std::move(tests) }});
+      }
+      const json::object manifest{{"title", top_label_},
+                                  {"prefix", file_base},
+                                  {"numEvents", num_events_},
+                                  {"reference", ref_sample_},
+                                  {"samples", std::move(samples)},
+                                  { "plots",
+                                    std::move(plots) }};
+      std::ofstream(path_tmpl_ + "manifest.json") << json::serialize(manifest) << "\n";
+      CG_INFO("Comparator") << "Comparison summary written in \"" << path_tmpl_ << "manifest.json\".";
+#else
+      (void)chi2_tests;
+      CG_INFO("Comparator") << "Boost.JSON not found: no comparison summary written.";
+#endif
+    }
+
     std::map<std::string, utils::Hist1D> m_hist1d_tmpl_;
     std::map<std::string, std::map<std::string, utils::Hist1D> > m_hist1ds_;
     std::map<std::string, utils::Drawer::Mode> m_draw_modes_;
@@ -158,6 +220,7 @@ namespace cepgen::validation {
 
     bool initialised_{false};
     std::string ref_sample_, this_sample_;
+    std::map<std::string, Value> cross_sections_;
     double weight_{0.};
   };
 }  // namespace cepgen::validation
