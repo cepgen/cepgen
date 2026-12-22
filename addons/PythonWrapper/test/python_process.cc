@@ -18,6 +18,7 @@
 
 #include "CepGen/Core/Exception.h"
 #include "CepGen/Core/GeneratorWorker.h"
+#include "CepGen/Core/RunParameters.h"
 #include "CepGen/Generator.h"
 #include "CepGen/Integration/ProcessIntegrand.h"
 #include "CepGen/Modules/ProcessFactory.h"
@@ -31,12 +32,15 @@ using namespace std::string_literals;
 
 /// Compare, point by point, the C++ on-shell γγ → μ⁺μ⁻ process and its Python re-implementation
 int main(int argc, char* argv[]) {
-  int num_points, seed;
-  std::string python_card, reference_card, rng_name;
+  int num_points;
+  int seed;
+  std::string python_card;
+  std::string reference_process;
+  std::string rng_name;
   cepgen::ArgumentsParser(argc, argv)
       .addOptionalArgument("num-points,n", "number of phase space points to compare", &num_points, 1'000'000)
       .addOptionalArgument("python-card,p", "Python process card", &python_card, "Cards/pptoll_python_cfg.py"s)
-      .addOptionalArgument("reference-card,r", "C++ process card", &reference_card, "Cards/pptoll_coll_cfg.py"s)
+      .addOptionalArgument("reference-process,r", "C++ reference process", &reference_process, "pptoff"s)
       .addOptionalArgument("random-generator,g", "random number generator", &rng_name, "stl"s)
       .addOptionalArgument("seed,s", "random number generator seed", &seed, 42)
       .parse();
@@ -44,9 +48,14 @@ int main(int argc, char* argv[]) {
 
   CG_TEST(cepgen::ProcessFactory::get().has("python"), "Python process registered");
 
-  cepgen::Generator gen_python, gen_reference;
+  cepgen::Generator gen_python;
+  cepgen::Generator gen_reference;
   gen_python.parseRunParameters(python_card);
-  gen_reference.parseRunParameters(reference_card);
+  gen_reference.parseRunParameters(python_card);
+  auto reference_parameters = gen_python.runParameters().process().parameters();
+  reference_parameters.setName(reference_process).set("method", 0);  // on-shell matrix element
+  reference_parameters.erase("processClass");
+  gen_reference.runParameters().setProcess(cepgen::ProcessFactory::get().build(reference_parameters));
 
   // the integrated processes are clones of the steered ones, initialised once the generator worker is built
   const auto phase_space_dimension = [](cepgen::Generator& gen) -> size_t {
