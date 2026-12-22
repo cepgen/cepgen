@@ -94,7 +94,7 @@ int main(int argc, char* argv[]) {
   CG_TEST_EXCEPT(
       [] {
         cepgen::ProcessFactory::get().build(
-            "python", cepgen::ParametersList().set("module", "pycepgen"s).set("className", "FactorisedProcess"s));
+            "python", cepgen::ParametersList().set("processClass", "pycepgen:FactorisedProcess"s));
       },
       "base class without matrix element refused");
 

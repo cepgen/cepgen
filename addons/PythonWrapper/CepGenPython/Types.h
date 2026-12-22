@@ -48,6 +48,10 @@ namespace cepgen::python {
   PYBIND11_EXPORT ParametersList dictToParametersList(const pybind11::dict&, bool pairs_as_limits = false);
   /// Convert a parameters list into a Python dictionary
   PYBIND11_EXPORT pybind11::dict parametersListToDict(const ParametersList&);
+  /// Importable reference ("module:qualified.name") to a Python class, as stored in a parameters list
+  PYBIND11_EXPORT std::string objectReference(const pybind11::handle&);
+  /// Retrieve a Python object from its importable reference ("module:qualified.name", or "module.name")
+  PYBIND11_EXPORT pybind11::object importObject(const std::string&);
 }  // namespace cepgen::python
 
 namespace pybind11::detail {

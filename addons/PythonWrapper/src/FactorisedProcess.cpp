@@ -42,30 +42,31 @@ FactorisedProcess::FactorisedProcess(const ParametersList& params)
     : cepgen::proc::FactorisedProcess(params),
       environment_(std::make_shared<Environment>(steer<ParametersList>("environment"))),
       objects_(std::make_unique<PythonObjects>()) {
-  const auto module_name = steer<std::string>("module"), class_name = steer<std::string>("className");
-  if (module_name.empty() || class_name.empty())
+  const auto reference = steer<std::string>("processClass");
+  if (reference.empty())
     throw CG_ERROR("python:FactorisedProcess")
-        << "Both a Python module ('module') and a process class name ('className') must be provided. "
-        << "Parsed values: module='" << module_name << "', className='" << class_name << "'.";
+        << "A Python process class must be provided through the 'processClass' parameter, either as the class "
+           "object itself (e.g. 'processClass = MyProcess' in a steering card), or as an importable reference "
+           "string (e.g. 'processClass = \"my_module:MyProcess\"').";
   py::gil_scoped_acquire gil;
   try {
     if (const auto& path = steer<std::string>("path"); !path.empty())  // user-specified module location
       py::module_::import("sys").attr("path").attr("insert")(0, path);
     const auto base_class = py::module_::import("pycepgen").attr("FactorisedProcess");  // registers the base type
-    const auto process_class = py::module_::import(module_name.data()).attr(class_name.data());
+    const auto process_class = importObject(reference);
     if (!PyType_Check(process_class.ptr()) || !PyObject_IsSubclass(process_class.ptr(), base_class.ptr()))
-      throw CG_ERROR("python:FactorisedProcess") << "Python object '" << module_name << "." << class_name
-                                                 << "' is not a class deriving from pycepgen.FactorisedProcess.";
+      throw CG_ERROR("python:FactorisedProcess")
+          << "Python object '" << reference << "' is not a class deriving from pycepgen.FactorisedProcess.";
     for (const auto* method : {"computeFactorisedMatrixElement"})
       if (process_class.attr(method).is(base_class.attr(method)))
-        throw CG_ERROR("python:FactorisedProcess") << "Python process '" << module_name << "." << class_name
-                                                   << "' does not implement the '" << method << "' method.";
+        throw CG_ERROR("python:FactorisedProcess")
+            << "Python process '" << reference << "' does not implement the '" << method << "' method.";
 
     objects_->instance = process_class(parametersListToDict(params_));
     auto& interface = py::cast<FactorisedProcessInterface&>(objects_->instance);
     if (interface.central.empty())
       throw CG_ERROR("python:FactorisedProcess")
-          << "Python process '" << module_name << "." << class_name
+          << "Python process '" << reference
           << "' did not define its central system. Pass the list of PDG ids to the base class constructor, "
              "e.g. 'super().__init__(params, [13, -13])'.";
     interface.proxy = this;
@@ -76,10 +77,10 @@ FactorisedProcess::FactorisedProcess(const ParametersList& params)
       objects_->prepare = objects_->instance.attr("prepareFactorisedPhaseSpace");
   } catch (py::error_already_set& error) {
     error.restore();
-    throw PY_ERROR << "Failed to build the Python process '" << module_name << "." << class_name << "'.";
+    throw PY_ERROR << "Failed to build the Python process '" << reference << "'.";
   }
-  CG_DEBUG("python:FactorisedProcess") << "Python process '" << module_name << "." << class_name
-                                       << "' built with central system " << central() << ".";
+  CG_DEBUG("python:FactorisedProcess") << "Python process '" << reference << "' built with central system " << central()
+                                       << ".";
 }
 
 FactorisedProcess::~FactorisedProcess() {
@@ -130,9 +131,11 @@ double FactorisedProcess::computeFactorisedMatrixElement() {
 cepgen::ParametersDescription FactorisedProcess::description() {
   auto desc = proc::FactorisedProcess::description();
   desc.setDescription("Python-defined factorised process");
-  desc.add("module", ""s).setDescription("name of the Python module holding the process definition");
-  desc.add("className", ""s).setDescription("name of the process class (deriving from pycepgen.FactorisedProcess)");
-  desc.add("path", ""s).setDescription("additional path to prepend to the Python search path");
+  desc.add("processClass", ""s)
+      .setDescription(
+          "Python process class (deriving from pycepgen.FactorisedProcess), or its importable reference "
+          "('module:ClassName')");
+  desc.add("path", ""s).setDescription("additional path to prepend to the Python search path (for references)");
   desc.add("environment", Environment::description()).setDescription("Python environment steering");
   return desc;
 }

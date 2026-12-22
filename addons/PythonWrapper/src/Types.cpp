@@ -21,6 +21,7 @@
 // clang-format on
 
 #include "CepGen/Core/Exception.h"
+#include "CepGen/Utils/String.h"
 
 namespace py = pybind11;
 using namespace std::string_literals;
@@ -84,6 +85,8 @@ namespace cepgen::python {
       plist.set(name, dictToParametersList(py::reinterpret_borrow<py::dict>(value), pairs_as_limits));
     else if (py::isinstance<py::tuple>(value) || py::isinstance<py::list>(value))
       setVector(plist, name, value, pairs_as_limits);
+    else if (PyType_Check(value.ptr()))  // a class cannot be stored as is: keep an importable reference to it
+      plist.set(name, objectReference(value));
     else if (value.is_none())
       plist.set(name, "None"s);
     else
@@ -142,5 +145,30 @@ namespace cepgen::python {
             << "Parameters list has an untranslatable object for key=" << key << ".";
     }
     return dict;
+  }
+
+  std::string objectReference(const py::handle& object) {
+    const auto module_name = py::cast<std::string>(object.attr("__module__")),
+               qualified_name = py::cast<std::string>(object.attr("__qualname__"));
+    if (qualified_name.find("<locals>") != std::string::npos)
+      throw CG_ERROR("python:objectReference")
+          << "Python object '" << qualified_name << "' (from module '" << module_name
+          << "') is defined inside a function, and cannot be referenced. Define it at the module level instead.";
+    return module_name + ":" + qualified_name;
+  }
+
+  py::object importObject(const std::string& reference) {
+    // "module:qualified.name" (as produced by objectReference), or "module.name" for a top-level object
+    auto separator = reference.find(':');
+    const bool explicit_module = separator != std::string::npos;
+    if (!explicit_module)
+      separator = reference.rfind('.');
+    if (separator == std::string::npos || separator == 0 || separator + 1 >= reference.size())
+      throw CG_ERROR("python:importObject")
+          << "Invalid Python object reference '" << reference << "'. Expected format: 'module:qualified.name'.";
+    py::object object = py::module_::import(reference.substr(0, separator).data());
+    for (const auto& attribute : utils::split(reference.substr(separator + 1), '.'))
+      object = object.attr(attribute.data());
+    return object;
   }
 }  // namespace cepgen::python

@@ -2,12 +2,12 @@ import Config.Core as cepgen
 import Config.collinearProcess_cfi as coll
 from Config.generator_cfi import generator as _gen
 from Config.PDG_cfi import PDG
+from Processes.PhotonPhotonToLeptons import PhotonPhotonToLeptons
 
 
 # gamma gamma -> mu+ mu- with Python-defined matrix element
 process = coll.process.clone('python',
-    module = 'Processes.PhotonPhotonToLeptons',
-    className = 'PhotonPhotonToLeptons',
+    processClass = PhotonPhotonToLeptons,
     processParameters = cepgen.Parameters(
         pair = PDG.muon,
     ),
