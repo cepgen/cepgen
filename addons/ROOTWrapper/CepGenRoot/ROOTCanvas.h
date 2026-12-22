@@ -1,6 +1,6 @@
 /*
  *  CepGen: a central exclusive processes event generator
- *  Copyright (C) 2013-2025  Laurent Forthomme
+ *  Copyright (C) 2013-2026  Laurent Forthomme
  *
  *  This program is free software: you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -23,7 +23,9 @@
 #include <TGraphErrors.h>
 #include <TH1.h>
 #include <THStack.h>
+#include <TLatex.h>
 #include <TLegend.h>
+#include <TLegendEntry.h>
 #include <TLine.h>
 #include <TMath.h>
 #include <TMultiGraph.h>
@@ -445,7 +447,7 @@ namespace cepgen {
       if (num_entries > 6) {
         leg_->SetNColumns(1 + num_entries / 6);
         leg_width_ = 0.55;
-        leg_->SetTextSize(0.035);
+        leg_text_size_ = 0.035;
       }
     }
     /// Save the canvas in an external file
@@ -456,40 +458,12 @@ namespace cepgen {
       TCanvas::cd();
       if (top_label_)
         top_label_->Draw();
-      if (leg_) {
-        leg_y1_ = std::min(leg_y1_, 0.9 - leg_height_);
-        leg_->SetX1(leg_x1_);
-        leg_->SetX2(leg_x1_ + leg_width_);
-        leg_->SetY1(leg_y1_);
-        leg_->SetY2(leg_y1_ + leg_height_);
-        leg_->Draw();
-      }
+      PlaceLegend();
       for (const auto& extension : extensions)
         TCanvas::SaveAs(Form("%s/%s.%s", out_dir.c_str(), TCanvas::GetName(), extension.c_str()));
     }
     /// Retrieve the legend object (if produced)
     inline TLegend* GetLegend() const { return leg_.get(); }
-    inline void Place(TLegend* leg, const Option_t* mode = "lt") {
-      if (!leg)
-        return;
-      double leg_x, leg_y;
-      const auto leg_width = leg->GetX2() - leg->GetX1(), leg_height = leg->GetY2() - leg->GetY1();
-      if (
-#if ROOT_VERSION_CODE >= ROOT_VERSION(6, 28, 0)
-          TPad::PlaceBox(leg, leg_width_ * 1.15, leg_height_, leg_x, leg_y, mode)
-#elif ROOT_VERSION_CODE >= ROOT_VERSION(6, 10, 0)
-          TPad::PlaceBox(leg, leg_width_ * 1.15, leg_height_, leg_x, leg_y)
-#else
-          true
-#endif
-      ) {
-        leg->SetX1(leg_x);
-        leg->SetX2(leg_x + leg_width);
-        leg->SetY1(leg_y);
-        leg->SetY2(leg_y + leg_height);
-      }
-      leg->Draw();
-    }
     /// Garbage collector-like TObjects producer
     template <typename T, typename... Args>
     inline T* Make(Args&&... args) {
@@ -498,6 +472,45 @@ namespace cepgen {
     }
 
   private:
+    /// Draw the legend in the first area of the main pad free of any other object, or at its user-defined position if none
+    inline void PlaceLegend() {
+      if (!leg_)
+        return;
+      auto* pad = pads_.empty() ? this : pads_.at(0);
+      pad->cd();
+      pad->Update();                           // axes ranges are required to look for collisions
+      const auto scale = 1. / pad->GetHNDC();  // sizes are defined with respect to the full canvas height
+      const auto height = leg_height_ * scale;
+      leg_->SetTextSize(leg_text_size_ * scale);
+      double label_width = 0.;  // adapt the width to the longest label
+      for (const auto* entry : *leg_->GetListOfPrimitives()) {
+        TLatex label(0., 0., dynamic_cast<const TLegendEntry*>(entry)->GetLabel());
+        label.SetTextFont(leg_->GetTextFont());
+        label.SetTextSize(leg_->GetTextSize());
+        label_width = std::max(label_width, label.GetXsize() / (pad->GetX2() - pad->GetX1()));
+      }
+      label_width += 0.02;  // padding
+      const auto width = leg_->GetNColumns() * (kLegendSymbolWidth + label_width);
+      leg_->SetMargin(kLegendSymbolWidth / (kLegendSymbolWidth + label_width));
+      auto x1 = leg_x1_, y1 = std::min(leg_y1_, 0.9 - height);
+#if ROOT_VERSION_CODE >= ROOT_VERSION(6, 10, 0)
+      // right and top margins are not seen as occupied by ROOT: include them in the area to be found
+      const auto full_width = width + pad->GetRightMargin(), full_height = height + pad->GetTopMargin();
+      double x_auto, y_auto;
+#if ROOT_VERSION_CODE >= ROOT_VERSION(6, 28, 0)
+      if (pad->PlaceBox(leg_.get(), full_width, full_height, x_auto, y_auto, leg_mode_.data()))
+#else
+      if (pad->PlaceBox(leg_.get(), full_width, full_height, x_auto, y_auto))
+#endif
+        x1 = x_auto, y1 = y_auto;
+#endif
+      leg_->SetX1(x1);
+      leg_->SetX2(x1 + width);
+      leg_->SetY1(y1);
+      leg_->SetY2(y1 + height);
+      leg_->Draw();
+      TCanvas::cd();
+    }
     /// Prepare the canvas for later drawing
     inline void Build() {
       TCanvas::SetLeftMargin(0.14);
@@ -557,19 +570,19 @@ namespace cepgen {
       leg_->SetLineWidth(0);
       leg_->SetFillStyle(0);
       leg_->SetTextFont(ROOTPaveText::fontType(2));
-      leg_->SetTextSize(0.04);
     }
     /// Retrieve the bin size for a histogram
     static double GetBinning(const TH1* hist) {
       return (hist->GetXaxis()->GetXmax() - hist->GetXaxis()->GetXmin()) / hist->GetXaxis()->GetNbins();
     }
 
+    static constexpr double kLegendSymbolWidth = 0.1;  ///< Horizontal size of the lines/markers in the legend
     static constexpr double kMinRatioYRange = -0.65, kMaxRatioYRange = 2.65;
 
     const bool ratio_{false};
     std::string leg_mode_{"rt"};
     double leg_x1_{0.15}, leg_y1_{0.75};
-    double leg_width_{0.45}, leg_height_{0.15};
+    double leg_width_{0.45}, leg_height_{0.15}, leg_text_size_{0.04};
     double ratio_y_range_min_{-1.}, ratio_y_range_max_{-1.};
     std::unique_ptr<TLegend> leg_{nullptr};
     std::unique_ptr<ROOTPaveText> top_label_{nullptr};
