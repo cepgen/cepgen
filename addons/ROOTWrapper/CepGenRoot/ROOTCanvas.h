@@ -291,9 +291,11 @@ namespace cepgen {
         hs->SetMinimum(ratio_y_range_min_);
         hs->SetMaximum(ratio_y_range_max_);
         ratio_pad->Update();
-      } else
-        hst->GetYaxis()->SetRangeUser(TMath::Max(kMinRatioYRange, hst->GetMinimum()),
-                                      TMath::Min(kMaxRatioYRange, hst->GetMaximum()));
+      } else {  // to be set for the stack itself, as the range of its underlying histogram is reset when painted
+        const auto stack_min = hst->GetMinimum(), stack_max = hst->GetMaximum();
+        hs->SetMinimum(TMath::Max(kMinRatioYRange, stack_min));
+        hs->SetMaximum(TMath::Min(kMaxRatioYRange, stack_max));
+      }
       denominator->GetXaxis()->SetTitle("");
       TCanvas::cd(1);
       return ratios;
