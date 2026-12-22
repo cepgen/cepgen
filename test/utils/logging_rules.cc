@@ -56,5 +56,25 @@ int main(int argc, char* argv[]) {
   logger.addExceptionRule("Other:module");
   CG_TEST(CG_LOG_MATCH("Other:module", debug), "second rule matched");
 
+  // same call site, probed before and after a new rule is added, or the level is changed
+  num_evaluations = 0;
+  const auto debug_call = [&evaluate] { CG_DEBUG_LOOP("Late:module") << evaluate(); };
+  debug_call();
+  debug_call();
+  CG_TEST_EQUAL(num_evaluations, 0, "call site disabled before its rule is added");
+  logger.addExceptionRule("Late:.*");
+  debug_call();
+  debug_call();
+  CG_TEST_EQUAL(num_evaluations, 2, "call site enabled once its rule is added");
+  const auto other_call = [&evaluate] { CG_DEBUG_LOOP("Unmatched") << evaluate(); };
+  other_call();
+  CG_TEST_EQUAL(num_evaluations, 2, "unmatched call site disabled");
+  logger.setLevel(Level::debugInsideLoop);
+  other_call();
+  CG_TEST_EQUAL(num_evaluations, 3, "unmatched call site enabled by the level");
+  logger.setLevel(Level::information);
+  other_call();
+  CG_TEST_EQUAL(num_evaluations, 3, "unmatched call site disabled again by the level");
+
   CG_TEST_SUMMARY;
 }

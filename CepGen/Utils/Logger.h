@@ -19,6 +19,7 @@
 #ifndef CepGen_Utils_Logger_h
 #define CepGen_Utils_Logger_h
 
+#include <atomic>
 #include <regex>
 #include <string_view>
 #include <vector>
@@ -53,6 +54,25 @@ namespace cepgen::utils {
         return false;
       return matchesExceptionRule(tmpl);
     }
+    /// Outcome of the rules matching for a given logging call, stored to only evaluate the regular expressions once
+    /// \note Holds (number of rules probed << 1 | matched). Rules can only be added, and are expected to be at
+    ///   initialisation: their number is hence enough to spot a result obtained before all of them were defined.
+    using CachedMatch = std::atomic<std::size_t>;
+    /// Is the module set to be displayed/logged? (version caching the rules matching result)
+    /// \param[in] tmpl Module name to probe ; has to be always the same for a given cache
+    /// \param[in] lev Upper verbosity level
+    /// \param[inout] cache Matching result for this logging call
+    inline bool passExceptionRule(std::string_view tmpl, Level lev, CachedMatch& cache) const {
+      if (level_ >= lev)
+        return true;
+      if (allowed_exc_.empty())
+        return false;
+      if (const auto cached = cache.load(std::memory_order_relaxed); (cached >> 1) == allowed_exc_.size())
+        return cached & 1;
+      const auto matched = matchesExceptionRule(tmpl);
+      cache.store((allowed_exc_.size() << 1) | static_cast<std::size_t>(matched), std::memory_order_relaxed);
+      return matched;
+    }
     inline Level level() const { return level_; }                  ///< Logging threshold
     inline void setLevel(Level level) { level_ = level; }          ///< Set the logging threshold
     inline bool extended() const { return extended_; }             ///< Also show extended information?
@@ -77,6 +97,13 @@ namespace cepgen {
 }
 
 #define CG_LOG_MATCH(str, type) cepgen::utils::Logger::get().passExceptionRule(str, cepgen::utils::Logger::Level::type)
+/// Same as CG_LOG_MATCH, with the rules only evaluated once per call site
+/// \note The lambda has no capture, for a module name varying from one call to the other to be refused at compilation
+#define CG_LOG_MATCH_CACHED(str, type)                                                                     \
+  ([]() -> bool {                                                                                          \
+    static cepgen::utils::Logger::CachedMatch cache{0};                                                    \
+    return cepgen::utils::Logger::get().passExceptionRule(str, cepgen::utils::Logger::Level::type, cache); \
+  }())
 #define CG_LOG_LEVEL(type) cepgen::utils::Logger::get().setLevel(cepgen::utils::Logger::Level::type)
 
 #endif

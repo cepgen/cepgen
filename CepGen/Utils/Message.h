@@ -205,13 +205,13 @@ namespace cepgen {
   (!CG_LOG_MATCH(mod, information)) \
       ? cepgen::NullStream()        \
       : cepgen::LoggedMessage(mod, __FUNC__, cepgen::LoggedMessage::MessageType::info, __FILE__, __LINE__)
-#define CG_DEBUG(mod)         \
-  (!CG_LOG_MATCH(mod, debug)) \
-      ? cepgen::NullStream()  \
+#define CG_DEBUG(mod)                \
+  (!CG_LOG_MATCH_CACHED(mod, debug)) \
+      ? cepgen::NullStream()         \
       : cepgen::LoggedMessage(mod, __FUNC__, cepgen::LoggedMessage::MessageType::debug, __FILE__, __LINE__)
-#define CG_DEBUG_LOOP(mod)              \
-  (!CG_LOG_MATCH(mod, debugInsideLoop)) \
-      ? cepgen::NullStream()            \
+#define CG_DEBUG_LOOP(mod)                     \
+  (!CG_LOG_MATCH_CACHED(mod, debugInsideLoop)) \
+      ? cepgen::NullStream()                   \
       : cepgen::LoggedMessage(mod, __FUNC__, cepgen::LoggedMessage::MessageType::debug, __FILE__, __LINE__)
 #define CG_WARNING(mod)         \
   (!CG_LOG_MATCH(mod, warning)) \
