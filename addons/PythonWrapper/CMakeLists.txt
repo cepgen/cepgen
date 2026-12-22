@@ -81,10 +81,6 @@ if(CMAKE_BUILD_TESTS)
     COMMAND ${Python_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test/pycepgen_module.py)
   set_property(TEST pycepgen_module PROPERTY ENVIRONMENT
     "CEPGEN_PATH=${PROJECT_SOURCE_DIR};PYTHONPATH=$<TARGET_FILE_DIR:pycepgen>")
-  # Python-defined processes (rely on the pycepgen module for their base class)
-  add_executable(python_process test/processes/python_process.cc)
-  target_link_libraries(python_process PRIVATE CepGen CepGenPython)
-  add_dependencies(python_process pycepgen CepGenProcesses)
-  add_test(NAME python_process COMMAND python_process WORKING_DIRECTORY ${PROJECT_BINARY_DIR})
-  set_property(TEST python_process PROPERTY ENVIRONMENT "CEPGEN_PATH=${PROJECT_SOURCE_DIR}")
+  # tests running a full generator: add-ons libraries, CepGenAddOns.txt, and the pycepgen module live there
+  set_tests_properties(python_output python_process PROPERTIES WORKING_DIRECTORY ${PROJECT_BINARY_DIR})
 endif()
