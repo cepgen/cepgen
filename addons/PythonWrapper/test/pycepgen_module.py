@@ -149,5 +149,26 @@ class TestMomentum(unittest.TestCase):
         self.assertEqual((2. * mom1).energy, 20.)
 
 
+class TestFactorisedProcess(unittest.TestCase):
+    class Dummy(cg.FactorisedProcess):
+        def __init__(self, params):
+            super().__init__(params, [13, -13])
+        def computeFactorisedMatrixElement(self):
+            return 1.
+    def test_definition(self):
+        proc = self.Dummy({'pair': 13})
+        self.assertEqual(proc.central, [13, -13])
+        self.assertEqual(proc.parameters['pair'], 13)
+        self.assertFalse(proc.attached)
+        self.assertEqual(proc.computeFactorisedMatrixElement(), 1.)
+    def test_detached_kinematics(self):
+        # kinematics accessors are only valid once attached to a CepGen process
+        with self.assertRaises(ValueError):
+            self.Dummy({}).shat()
+    def test_unimplemented_matrix_element(self):
+        with self.assertRaises(TypeError):
+            cg.FactorisedProcess({}, [13, -13]).computeFactorisedMatrixElement()
+
+
 if __name__ == '__main__':
     unittest.main()
