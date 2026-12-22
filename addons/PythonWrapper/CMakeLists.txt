@@ -34,6 +34,7 @@ cepgen_build(CepGenPython
             src/DocumentationGenerator.cpp
             src/Environment.cpp
             src/Error.cpp
+            src/FactorisedProcess.cpp
             src/Functional.cpp
             src/Integrator.cpp
             src/Types.cpp

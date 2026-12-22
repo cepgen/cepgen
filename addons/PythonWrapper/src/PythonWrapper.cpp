@@ -90,9 +90,11 @@ namespace {
 
 /// Python interfacing module definition
 PYBIND11_MODULE(pycepgen, module_) {
-  cepgen::initialise();
-  // fatal errors are translated into Python exceptions, and should not terminate the Python session
-  cepgen::Exception::setFatalHandler([] {});
+  if (!cepgen::ProcessFactory::get().has("python")) {
+    cepgen::initialise();
+    // fatal errors are translated into Python exceptions, and should not terminate the Python session
+    cepgen::Exception::setFatalHandler([] {});
+  }
 
   // forward the complete message, rather than the fixed-size buffer returned by Exception::what()
   py::register_exception_translator([](std::exception_ptr exception) {
