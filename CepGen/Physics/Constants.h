@@ -26,6 +26,7 @@ namespace cepgen::constants {
   /// Electromagnetic coupling constant \f$\alpha_{\rm em}=\frac{e^2}{4\pi\epsilon_0\hbar c}\f$
   constexpr double ALPHA_EM = 1. / 137.035999;
   constexpr double FOUR_PI = 4. * M_PI;
+  constexpr double ZETA2 = M_PI * M_PI / 6.;
 #if !defined(__CINT__) && !defined(__CLING__)
   constexpr double G_EM_SQ = FOUR_PI * ALPHA_EM;  ///< Electromagnetic charge (~0.303 in natural units)
 #endif
