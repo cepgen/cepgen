@@ -188,6 +188,12 @@ namespace cepgen::root {
         mg->Draw(("l"s + (!has_hists ? "a" : "")).c_str());
       if (has_hists && first) {
         postDraw(hs->GetHistogram(), *first);
+        if (const auto& y_range = first->yAxis().range(); y_range.valid()) {
+          if (y_range.hasMin())
+            hs->SetMinimum(y_range.min());
+          if (y_range.hasMax())
+            hs->SetMaximum(y_range.max());
+        }
         canvas.Prettify(hs);
       } else if (has_graphs && first) {
         postDraw(mg->GetHistogram(), *first);
