@@ -141,7 +141,7 @@ private:
     };
     auto sum = channel(a1, a1a3) + channel(a2, a2a3);
     if (-a1.imag() >= 0.)
-      sum += std::complex<double>{0., 2. * M_PI} * std::log(1. + 1. / a3);
+      sum += std::complex<double>{0., 2. * M_PI} * std::log1p(1. / a3);
     const auto d0 = -2. / q2 / p2 / a3 * sum;
     if (q2 * p2 >= 0. || 4. * m2.real() >= q2)  // no absorptive part
       return d0.real();
