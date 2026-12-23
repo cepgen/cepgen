@@ -36,16 +36,6 @@ else()
   list(REMOVE_ITEM phys_sources ${su_sf})
 endif()
 
-file(GLOB LBYL_SRC ${PROJECT_SOURCE_DIR}/External/superchic_lbyl.f)
-if(LBYL_SRC)
-  message(STATUS "Light-by-light scalar integrals found in ${LBYL_SRC}")
-  list(APPEND phys_sources ${LBYL_SRC})
-else()
-  message(STATUS "Light-by-light scalar integrals not found. Will not build the corresponding amplitudes")
-  file(GLOB lbyl_amplitudes HelicityAmplitudes/LightByLightAmplitudes.cpp)
-  list(REMOVE_ITEM phys_sources ${lbyl_amplitudes})
-endif()
-
 #----- build the objects
 
 add_version_definition(${core_sources})
