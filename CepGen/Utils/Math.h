@@ -1,6 +1,6 @@
 /*
  *  CepGen: a central exclusive processes event generator
- *  Copyright (C) 2023-2025  Laurent Forthomme
+ *  Copyright (C) 2023-2026  Laurent Forthomme
  *
  *  This program is free software: you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -18,6 +18,8 @@
 
 #ifndef CepGen_Utils_Math_h
 #define CepGen_Utils_Math_h
+
+#include <complex>
 
 namespace cepgen::utils {
   /// Check if a number is positive and finite
@@ -38,6 +40,14 @@ namespace cepgen::utils {
   double fastSqrtSqDiff(double, double, Normalise normalise = Normalise::no);
   /// Compute the square root of the squared difference (sqrt(a^2-b^2-c^2))
   double fastSqrtSqDiff(double, double, double, Normalise normalise = Normalise::no);
+
+  /// \f$1-z\f$, preserving a positive null imaginary part (unlike the real-complex operator) to stay on the same side of
+  /// the logarithms and square roots branch cuts
+  std::complex<double> oneMinus(const std::complex<double>& z);
+  /// Series expansion of the Spence function, in powers of \f$-\log(1-z)\f$
+  std::complex<double> spenceSeries(const std::complex<double>& z);
+  /// Complex Spence function (dilogarithm)
+  std::complex<double> spence(const std::complex<double>& z);
 }  // namespace cepgen::utils
 
 #endif

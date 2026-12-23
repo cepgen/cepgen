@@ -24,81 +24,10 @@
 #include "CepGen/HelicityAmplitudes/HelicityAmplitudes.h"
 #include "CepGen/Physics/Constants.h"
 #include "CepGen/Physics/PDG.h"
+#include "CepGen/Utils/Math.h"
 
 using namespace cepgen;
 using namespace cepgen::amplitudes;
-
-/// One-loop scalar integrals with massless external legs, and a single mass running in the loop.
-/// All functions take Mandelstam invariant(s), positive when time-like, and a complex squared mass \f$m^2-i\epsilon\f$.
-/// \note Translated from SuperChic 5.7.3 (https://superchic.hepforge.org, GPLv3) by L.A. Harland-Lang et al., files
-///  src/LbyL/{B0F2M,C01_gen,D0404M,xspenz}.f, themselves adapted from CalcHEP and H. Kuijf's Spence function.
-namespace {
-  /// \f$1-z\f$, preserving a positive null imaginary part (unlike the real-complex operator) to stay on the same side of
-  /// the logarithms and square roots branch cuts
-  inline std::complex<double> oneMinus(const std::complex<double>& z) { return std::complex<double>{1., 0.} - z; }
-
-  /// Series expansion of the Spence function, in powers of \f$-\log(1-z)\f$
-  std::complex<double> spenceSeries(const std::complex<double>& z) {
-    const auto l = -std::log(oneMinus(z)), l2 = l * l;
-    std::complex<double> sum = 43867. / 798;
-    sum = sum * l2 / 342. - 3617. / 510;
-    sum = sum * l2 / 272. + 7. / 6;
-    sum = sum * l2 / 210. - 691. / 2730;
-    sum = sum * l2 / 156. + 5. / 66;
-    sum = sum * l2 / 110. - 1. / 30;
-    sum = sum * l2 / 72. + 1. / 42;
-    sum = sum * l2 / 42. - 1. / 30;
-    sum = sum * l2 / 20. + 1. / 6;
-    return l2 * l * sum / 6. - 0.25 * l2 + l;
-  }
-
-  /// Complex Spence function (dilogarithm)
-  std::complex<double> spence(const std::complex<double>& z) {
-    const auto one_minus_z = oneMinus(z);
-    if (const auto distance = std::abs(one_minus_z); distance < 1.e-13)
-      return constants::ZETA2;
-    else if (distance < 0.5)
-      return constants::ZETA2 - std::log(one_minus_z) * std::log(z) - spenceSeries(one_minus_z);
-    if (std::abs(z) > 1.) {
-      const auto log_mz = std::log(-z);
-      return -constants::ZETA2 - 0.5 * log_mz * log_mz - spenceSeries(1. / z);
-    }
-    return spenceSeries(z);
-  }
-
-  /// Finite part of the two-point function
-  std::complex<double> scalarB0(double q2, const std::complex<double>& m2) {
-    const auto ratio = 4. * m2 / q2, beta = std::sqrt(oneMinus(ratio));
-    const auto betap1 = beta + 1.;
-    return -beta * std::log(betap1 * betap1 / -ratio);
-  }
-
-  /// Three-point function, for two massless external legs
-  std::complex<double> scalarC0(double q2, const std::complex<double>& m2) {
-    const auto x = 0.5 * (1. + std::sqrt(oneMinus(4. * m2 / q2)));
-    return -(spence(1. / x) + spence(q2 / m2 * x)) / q2;
-  }
-
-  /// Four-point function, for four massless external legs
-  std::complex<double> scalarD0(double q2, double p2, const std::complex<double>& m2) {
-    const auto a1 = std::sqrt(oneMinus(4. * m2 / q2)), a2 = std::sqrt(oneMinus(4. * m2 / p2));
-    const auto a3 = std::sqrt(1. - 4. * m2.real() * (q2 + p2) / q2 / p2);  // always real for physical invariants
-    const auto l3 = 4. * m2 * (q2 + p2) / q2 / p2 / (1. + a3);
-    const auto a2a3 = 4. * m2 / q2 / (a2 + a3), a1a3 = 4. * m2 / p2 / (a1 + a3);
-    const auto channel = [&a3, &l3](const std::complex<double>& a, const std::complex<double>& aa3) {
-      const auto ratio = aa3 / (1. + a3), log_ratio = std::log(ratio);
-      return spence((1. + a3) / (a + a3)) - spence(l3 / aa3) - spence(-ratio) - 0.5 * log_ratio * log_ratio -
-             constants::ZETA2 - spence(-l3 / (a + a3));
-    };
-    auto sum = channel(a1, a1a3) + channel(a2, a2a3);
-    if (-a1.imag() >= 0.)
-      sum += std::complex<double>{0., 2. * M_PI} * std::log(1. + 1. / a3);
-    const auto d0 = -2. / q2 / p2 / a3 * sum;
-    if (q2 * p2 >= 0. || 4. * m2.real() >= q2)  // no absorptive part
-      return d0.real();
-    return d0;
-  }
-}  // namespace
 
 /// \f$\gamma\gamma\to\gamma\gamma\f$ in the standard model, at one loop (charged fermions and W boson loops).
 class LightByLight final : public HelicityAmplitudes {
@@ -180,6 +109,43 @@ private:
     const auto rm = loop.mass2 / s, tu = t * u / (s * s);
     return -1. + (u - t) / s * (b_u - b_t) + (4. * rm + 2. * (tu - loop.c)) * (u * c_u + t * c_t) -
            s * s * (2. * rm * (rm - loop.c) + loop.d) * d_sum - t * u * (4. * rm + tu - loop.c) * d_tu;
+  }
+
+  // All functions take Mandelstam invariant(s), positive when time-like, and a complex squared mass \f$m^2-i\epsilon\f$.
+  // \note Translated from SuperChic 5.7.3 files src/LbyL/{B0F2M,C01_gen,D0404M,xspenz}.f,
+  //  themselves adapted from CalcHEP and H. Kuijf's Spence function.
+
+  /// Finite part of the two-point function
+  static std::complex<double> scalarB0(double q2, const std::complex<double>& m2) {
+    const auto ratio = 4. * m2 / q2, beta = std::sqrt(utils::oneMinus(ratio));
+    const auto betap1 = beta + 1.;
+    return -beta * std::log(betap1 * betap1 / -ratio);
+  }
+
+  /// Three-point function, for two massless external legs
+  static std::complex<double> scalarC0(double q2, const std::complex<double>& m2) {
+    const auto x = 0.5 * (1. + std::sqrt(utils::oneMinus(4. * m2 / q2)));
+    return -(utils::spence(1. / x) + utils::spence(q2 / m2 * x)) / q2;
+  }
+
+  /// Four-point function, for four massless external legs
+  static std::complex<double> scalarD0(double q2, double p2, const std::complex<double>& m2) {
+    const auto a1 = std::sqrt(utils::oneMinus(4. * m2 / q2)), a2 = std::sqrt(utils::oneMinus(4. * m2 / p2));
+    const auto a3 = std::sqrt(1. - 4. * m2.real() * (q2 + p2) / q2 / p2);  // always real for physical invariants
+    const auto l3 = 4. * m2 * (q2 + p2) / q2 / p2 / (1. + a3);
+    const auto a2a3 = 4. * m2 / q2 / (a2 + a3), a1a3 = 4. * m2 / p2 / (a1 + a3);
+    const auto channel = [&a3, &l3](const std::complex<double>& a, const std::complex<double>& aa3) {
+      const auto ratio = aa3 / (1. + a3), log_ratio = std::log(ratio);
+      return utils::spence((1. + a3) / (a + a3)) - utils::spence(l3 / aa3) - utils::spence(-ratio) -
+             0.5 * log_ratio * log_ratio - constants::ZETA2 - utils::spence(-l3 / (a + a3));
+    };
+    auto sum = channel(a1, a1a3) + channel(a2, a2a3);
+    if (-a1.imag() >= 0.)
+      sum += std::complex<double>{0., 2. * M_PI} * std::log(1. + 1. / a3);
+    const auto d0 = -2. / q2 / p2 / a3 * sum;
+    if (q2 * p2 >= 0. || 4. * m2.real() >= q2)  // no absorptive part
+      return d0.real();
+    return d0;
   }
   /// (Re-)compute all amplitudes if the kinematics changed since last call
   void evaluate(const Kinematics& kin) const {
