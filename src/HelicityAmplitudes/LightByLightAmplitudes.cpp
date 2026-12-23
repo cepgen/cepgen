@@ -113,7 +113,8 @@ private:
     cache_ = Amplitudes{};
     cache_.s_hat = kin.shat;
     cache_.cos_theta = kin.cos_theta;
-    const auto cos_theta = kin.cos_theta;
+    // stay away from the exactly forward/backward region, where large numerical cancellations occur
+    const auto cos_theta = std::clamp(kin.cos_theta, -1. + MIN_ANGLE, 1. - MIN_ANGLE);
     const double s = kin.shat, t = -0.5 * s * (1. - cos_theta), u = -0.5 * s * (1. + cos_theta);
     for (const auto& loop : loops_) {
       const auto m2 = loop.mass2;
@@ -139,12 +140,19 @@ private:
           (1. - m2 * (s * s + t * t + u * u) * (c_s / (t * u) + c_t / (s * u) + c_u / (s * t)) -
            m2 * ((2. * m2 + s * t / u) * d_st + (2. * m2 + s * u / t) * d_su + (2. * m2 + t * u / s) * d_tu));
     }
+    // |J_z|=2 -> -2 transitions are suppressed as (1-|cos(theta)|)^2, and only numerical noise is left close to the beam
+    if (-t < BEAM_REGION * s)
+      cache_.pmmp = 0.;
+    if (-u < BEAM_REGION * s)
+      cache_.pmpm = 0.;
     const auto prefactor = 8. * constants::ALPHA_EM * constants::ALPHA_EM;
     for (auto* amp : {&cache_.pppp, &cache_.single_flip, &cache_.ppmm, &cache_.pmpm, &cache_.pmmp})
       *amp *= prefactor;
   }
 
-  static constexpr double LOW_ENERGY = 1.e-2;  ///< \f$\hat s/m^2\f$ below which the low-energy limit is used
+  static constexpr double MIN_ANGLE = 1.e-7;    ///< minimal \f$1-|\cos\theta|\f$ value probed
+  static constexpr double BEAM_REGION = 5.e-4;  ///< \f$|\hat t|/\hat s\f$ below which helicity is conserved
+  static constexpr double LOW_ENERGY = 1.e-2;   ///< \f$\hat s/m^2\f$ below which the low-energy limit is used
   std::vector<Loop> loops_;
   mutable Amplitudes cache_;  ///< latest kinematics evaluated (one amplitudes object is built for each process clone)
 };
