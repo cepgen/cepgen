@@ -36,7 +36,11 @@ std::complex<double> sclbl_d0_(const double& q2, const double& p2, const std::co
 /// \f$\gamma\gamma\to\gamma\gamma\f$ in the standard model, at one loop (charged fermions and W boson loops).
 class LightByLight final : public HelicityAmplitudes {
 public:
-  explicit LightByLight(const ParametersList& params) : HelicityAmplitudes(params) {
+  explicit LightByLight(const ParametersList& params)
+      : HelicityAmplitudes(params),
+        low_energy_threshold_(steer<double>("lowEnergyThreshold")),
+        min_angle_(steer<double>("minAngle")),
+        min_beam_region_(steer<double>("minBeamRegion")) {
     for (const auto& id : steer<std::vector<int> >("fermions")) {
       const auto& prop = PDG::get()(id);
       if (!prop.fermion() || prop.integerCharge() == 0 || prop.mass <= 0.)
@@ -59,6 +63,10 @@ public:
     desc.setDescription("Standard model light-by-light (γγ → γγ)");
     desc.add("fermions", std::vector{11, 13, 15, 1, 2, 3, 4, 5, 6}).setDescription("PDG ids of fermions in the loop");
     desc.add("wLoop", true).setDescription("also account for the W boson loop?");
+    desc.add("lowEnergyThreshold", 1.e-2)
+        .setDescription("shat (in units of m^2) under which low-energy behaviour is turned in");
+    desc.add("minAngle", 1.e-7).setDescription("minimal 1-|cos(theta)| value probed");
+    desc.add("minBeamRegion", 5.e-4).setDescription("that (in units of s) below which helicity is conserved");
     return desc;
   }
 
@@ -114,11 +122,13 @@ private:
     cache_.s_hat = kin.shat;
     cache_.cos_theta = kin.cos_theta;
     // stay away from the exactly forward/backward region, where large numerical cancellations occur
-    const auto cos_theta = std::clamp(kin.cos_theta, -1. + MIN_ANGLE, 1. - MIN_ANGLE);
-    const double s = kin.shat, t = -0.5 * s * (1. - cos_theta), u = -0.5 * s * (1. + cos_theta);
+    const auto cos_theta = std::clamp(kin.cos_theta, -1. + min_angle_, 1. - min_angle_);
+    const auto s = kin.shat;
+    const auto t = -0.5 * s * (1. - cos_theta);
+    const auto u = -0.5 * s * (1. + cos_theta);
     for (const auto& loop : loops_) {
       const auto m2 = loop.mass2;
-      if (s < LOW_ENERGY * m2) {  // Euler-Heisenberg limit, as the full expression suffers large cancellations
+      if (s < low_energy_threshold_ * m2) {  // Euler-Heisenberg limit (avoid large cancellations)
         const auto norm = loop.weight / (m2 * m2);
         cache_.pppp += norm * loop.low_energy * s * s;
         cache_.pmpm += norm * loop.low_energy * u * u;
@@ -126,7 +136,7 @@ private:
         cache_.ppmm -= norm * (s * s + t * t + u * u) / 120.;
         continue;
       }
-      const std::complex<double> cm2(m2, -1.e-30);  // m^2-i*eps
+      const std::complex<double> cm2(m2, -kEpsilon);  // m^2-i*eps
       const auto b_s = sclbl_b0_(s, cm2), b_t = sclbl_b0_(t, cm2), b_u = sclbl_b0_(u, cm2);
       const auto c_s = sclbl_c0_(s, cm2), c_t = sclbl_c0_(t, cm2), c_u = sclbl_c0_(u, cm2);
       const auto d_st = sclbl_d0_(s, t, cm2), d_su = sclbl_d0_(s, u, cm2), d_tu = sclbl_d0_(u, t, cm2);
@@ -141,18 +151,21 @@ private:
            m2 * ((2. * m2 + s * t / u) * d_st + (2. * m2 + s * u / t) * d_su + (2. * m2 + t * u / s) * d_tu));
     }
     // |J_z|=2 -> -2 transitions are suppressed as (1-|cos(theta)|)^2, and only numerical noise is left close to the beam
-    if (-t < BEAM_REGION * s)
+    if (-t < min_beam_region_ * s)
       cache_.pmmp = 0.;
-    if (-u < BEAM_REGION * s)
+    if (-u < min_beam_region_ * s)
       cache_.pmpm = 0.;
     const auto prefactor = 8. * constants::ALPHA_EM * constants::ALPHA_EM;
     for (auto* amp : {&cache_.pppp, &cache_.single_flip, &cache_.ppmm, &cache_.pmpm, &cache_.pmmp})
       *amp *= prefactor;
   }
 
-  static constexpr double MIN_ANGLE = 1.e-7;    ///< minimal \f$1-|\cos\theta|\f$ value probed
-  static constexpr double BEAM_REGION = 5.e-4;  ///< \f$|\hat t|/\hat s\f$ below which helicity is conserved
-  static constexpr double LOW_ENERGY = 1.e-2;   ///< \f$\hat s/m^2\f$ below which the low-energy limit is used
+  static constexpr double kEpsilon = 1.e-30;
+
+  const double low_energy_threshold_;  ///< \f$\hat s/m^2\f$ below which the low-energy limit is used
+  const double min_angle_;             ///< minimal \f$1-|\cos\theta|\f$ value probed
+  const double min_beam_region_;       ///< \f$|\hat t|/\hat s\f$ below which helicity is conserved
+
   std::vector<Loop> loops_;
   mutable Amplitudes cache_;  ///< latest kinematics evaluated (one amplitudes object is built for each process clone)
 };
