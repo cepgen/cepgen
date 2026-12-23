@@ -45,7 +45,8 @@ int main(int argc, char* argv[]) {
       if (!include_mg5_proc)
         continue;
       proc_name_fix += "<process:'a a > mu- mu+'";
-    }
+    } else if (proc_name == "python")  // Python-defined process: an example process class has to be provided
+      proc_name_fix += "<processClass:'Processes.PhotonPhotonToLeptons.PhotonPhotonToLeptons'";
     auto proc = cepgen::ProcessFactory::get().build(proc_name_fix);
     proc->initialise();
     CG_DEBUG("main").log([&proc](auto& log) {
@@ -60,7 +61,7 @@ int main(int argc, char* argv[]) {
     CG_TEST_EQUAL(proc->hasEvent(), true, "process has event");
     if (!proc->hasEvent())
       continue;
-    if (proc_name == "lpair"s || proc_name == "pptoff"s || proc_name == "mg5_aMC"s) {
+    if (proc_name == "lpair"s || proc_name == "pptoff"s || proc_name == "mg5_aMC"s || proc_name == "python"s) {
       CG_TEST_EQUAL(proc->event().particles().size(), 9, proc_name + " particles content");
       const auto& cs = proc->event()(cepgen::Particle::Role::CentralSystem);
       CG_TEST_EQUAL(cs.size(), 2, proc_name + " outgoing state");

@@ -34,6 +34,7 @@ cepgen_build(CepGenPython
             src/DocumentationGenerator.cpp
             src/Environment.cpp
             src/Error.cpp
+            src/FactorisedProcess.cpp
             src/Functional.cpp
             src/Integrator.cpp
             src/Types.cpp
@@ -80,4 +81,6 @@ if(CMAKE_BUILD_TESTS)
     COMMAND ${Python_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test/pycepgen_module.py)
   set_property(TEST pycepgen_module PROPERTY ENVIRONMENT
     "CEPGEN_PATH=${PROJECT_SOURCE_DIR};PYTHONPATH=$<TARGET_FILE_DIR:pycepgen>")
+  # tests running a full generator: add-ons libraries, CepGenAddOns.txt, and the pycepgen module live there
+  set_tests_properties(python_output python_process PROPERTIES WORKING_DIRECTORY ${PROJECT_BINARY_DIR})
 endif()

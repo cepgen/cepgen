@@ -117,6 +117,8 @@ int main(int argc, char* argv[]) {
     }
     if (module_name == "mg5_aMC")
       proc += "<process:'a a > mu- mu+'";
+    else if (module_name == "python")  // Python-defined on-shell matrix element, to be compared to pptoff<method:0
+      proc += "<processClass:'Processes.PhotonPhotonToLeptons.PhotonPhotonToLeptons'";
     pars.setProcess(
         cepgen::ProcessFactory::get().build(proc, cepgen::ParametersList().set("partonsGenerator", ps_gen_name)));
     pars.process().kinematics().setParameters(cepgen::ParametersList()
