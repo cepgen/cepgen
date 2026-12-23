@@ -65,6 +65,7 @@ namespace cepgen::amplitudes {
     virtual bool hasAAAZ() const { return false; }
     virtual bool hasAAFF() const { return false; }
     virtual bool hasAASS() const { return false; }
+    virtual bool hasAAAA() const { return false; }
 
   protected:
     explicit HelicityAmplitudes(const ParametersList&);
