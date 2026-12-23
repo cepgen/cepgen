@@ -1,0 +1,138 @@
+/*
+ *  CepGen: a central exclusive processes event generator
+ *  Copyright (C) 2026  Laurent Forthomme
+ *
+ *  This program is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  any later version.
+ *
+ *  This program is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+#include <cmath>
+
+#include "CepGen/Core/Exception.h"
+#include "CepGen/HelicityAmplitudes/HelicityAmplitudes.h"
+#include "CepGen/Physics/Constants.h"
+#include "CepGen/Physics/PDG.h"
+
+using namespace cepgen;
+using namespace cepgen::amplitudes;
+
+extern "C" {
+// one-loop scalar integrals (see External/superchic_lbyl.f)
+std::complex<double> sclbl_b0_(const double& q2, const std::complex<double>& m2);
+std::complex<double> sclbl_c0_(const double& q2, const std::complex<double>& m2);
+std::complex<double> sclbl_d0_(const double& q2, const double& p2, const std::complex<double>& m2);
+}
+
+/// \f$\gamma\gamma\to\gamma\gamma\f$ in the standard model, at one loop (charged fermions and W boson loops).
+class LightByLight final : public HelicityAmplitudes {
+public:
+  explicit LightByLight(const ParametersList& params) : HelicityAmplitudes(params) {
+    for (const auto& id : steer<std::vector<int> >("fermions")) {
+      const auto& prop = PDG::get()(id);
+      if (!prop.fermion() || prop.integerCharge() == 0 || prop.mass <= 0.)
+        throw CG_FATAL("LightByLight") << "Only massive, charged fermions may be used in the loop. Received: " << prop
+                                       << ".";
+      loops_.emplace_back(
+          Loop{prop.mass * prop.mass, std::pow(prop.integerCharge() / 3., 4) * std::max(prop.colours, 1), 0.5, 0.});
+    }
+    if (steer<bool>("wLoop"))
+      loops_.emplace_back(Loop{std::pow(PDG::get().mass(PDG::W), 2), -1.5, 4. / 3, 2. / 3});
+    if (loops_.empty())
+      throw CG_FATAL("LightByLight") << "At least one particle must be enabled in the loop.";
+  }
+
+  static ParametersDescription description() {
+    auto desc = HelicityAmplitudes::description();
+    desc.setDescription("Standard model light-by-light (γγ → γγ)");
+    desc.add("fermions", std::vector{11, 13, 15, 1, 2, 3, 4, 5, 6}).setDescription("PDG ids of fermions in the loop");
+    desc.add("wLoop", true).setDescription("also account for the W boson loop?");
+    return desc;
+  }
+
+  bool hasAAAA() const override { return true; }
+
+  std::complex<double> amplitude(const Kinematics& kin, const HelicityState& hel) const override {
+    if (std::any_of(hel.begin(), hel.end(), [](short lambda) { return std::abs(lambda) != 1; }))
+      return 0.;  // no longitudinal photon
+    evaluate(kin);
+    // parity, time reversal, and Bose symmetries: only five independent combinations
+    const bool same_in = hel[0] == hel[1], same_out = hel[2] == hel[3];
+    if (same_in != same_out)
+      return cache_.single_flip;
+    if (same_in)
+      return hel[0] == hel[2] ? cache_.pppp : cache_.ppmm;
+    return hel[0] == hel[2] ? cache_.pmpm : cache_.pmmp;
+  }
+
+private:
+  /// Properties of one particle species running in the loop
+  struct Loop {
+    double mass2;   ///< squared mass [GeV^2]
+    double weight;  ///< \f$N_cQ^4\f$ for fermions, or relative weight to fermions
+    double c, d;    ///< spin-dependent coefficients of the scalar integrals
+  };
+  /// Independent helicity amplitudes, for one kinematics
+  struct Amplitudes {
+    double s_hat{-1.}, cos_theta{0.};
+    std::complex<double> pppp, single_flip, ppmm, pmpm, pmmp;
+  };
+
+  /// \f${\cal M}_{++++}(s;t,u)\f$ for one loop, also used for its crossed channels
+  static std::complex<double> nonFlip(const Loop& loop,
+                                      double s,
+                                      double t,
+                                      double u,
+                                      const std::complex<double>& b_t,
+                                      const std::complex<double>& b_u,
+                                      const std::complex<double>& c_t,
+                                      const std::complex<double>& c_u,
+                                      const std::complex<double>& d_sum,
+                                      const std::complex<double>& d_tu) {
+    const auto rm = loop.mass2 / s, tu = t * u / (s * s);
+    return -1. + (u - t) / s * (b_u - b_t) + (4. * rm + 2. * (tu - loop.c)) * (u * c_u + t * c_t) -
+           s * s * (2. * rm * (rm - loop.c) + loop.d) * d_sum - t * u * (4. * rm + tu - loop.c) * d_tu;
+  }
+  /// (Re-)compute all amplitudes if the kinematics changed since last call
+  void evaluate(const Kinematics& kin) const {
+    if (kin.shat == cache_.s_hat && kin.cos_theta == cache_.cos_theta)
+      return;
+    cache_ = Amplitudes{};
+    cache_.s_hat = kin.shat;
+    cache_.cos_theta = kin.cos_theta;
+    const auto cos_theta = kin.cos_theta;
+    const double s = kin.shat, t = -0.5 * s * (1. - cos_theta), u = -0.5 * s * (1. + cos_theta);
+    for (const auto& loop : loops_) {
+      const auto m2 = loop.mass2;
+      const std::complex<double> cm2(m2, -1.e-30);  // m^2-i*eps
+      const auto b_s = sclbl_b0_(s, cm2), b_t = sclbl_b0_(t, cm2), b_u = sclbl_b0_(u, cm2);
+      const auto c_s = sclbl_c0_(s, cm2), c_t = sclbl_c0_(t, cm2), c_u = sclbl_c0_(u, cm2);
+      const auto d_st = sclbl_d0_(s, t, cm2), d_su = sclbl_d0_(s, u, cm2), d_tu = sclbl_d0_(u, t, cm2);
+      const auto d_sum = d_st + d_su + d_tu;
+      cache_.pppp += loop.weight * nonFlip(loop, s, t, u, b_t, b_u, c_t, c_u, d_sum, d_tu);
+      cache_.pmpm += loop.weight * nonFlip(loop, u, t, s, b_t, b_s, c_t, c_s, d_sum, d_st);  // s <-> u crossing
+      cache_.pmmp += loop.weight * nonFlip(loop, t, s, u, b_s, b_u, c_s, c_u, d_sum, d_su);  // s <-> t crossing
+      cache_.ppmm += loop.weight * (1. - 2. * m2 * m2 * d_sum);
+      cache_.single_flip +=
+          loop.weight *
+          (1. - m2 * (s * s + t * t + u * u) * (c_s / (t * u) + c_t / (s * u) + c_u / (s * t)) -
+           m2 * ((2. * m2 + s * t / u) * d_st + (2. * m2 + s * u / t) * d_su + (2. * m2 + t * u / s) * d_tu));
+    }
+    const auto prefactor = 8. * constants::ALPHA_EM * constants::ALPHA_EM;
+    for (auto* amp : {&cache_.pppp, &cache_.single_flip, &cache_.ppmm, &cache_.pmpm, &cache_.pmmp})
+      *amp *= prefactor;
+  }
+
+  std::vector<Loop> loops_;
+  mutable Amplitudes cache_;  ///< latest kinematics evaluated (one amplitudes object is built for each process clone)
+};
+REGISTER_HELICITY_AMPLITUDES("lightByLight", LightByLight);
