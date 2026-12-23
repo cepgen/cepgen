@@ -42,11 +42,14 @@ public:
       if (!prop.fermion() || prop.integerCharge() == 0 || prop.mass <= 0.)
         throw CG_FATAL("LightByLight") << "Only massive, charged fermions may be used in the loop. Received: " << prop
                                        << ".";
-      loops_.emplace_back(
-          Loop{prop.mass * prop.mass, std::pow(prop.integerCharge() / 3., 4) * std::max(prop.colours, 1), 0.5, 0.});
+      loops_.emplace_back(Loop{prop.mass * prop.mass,
+                               std::pow(prop.integerCharge() / 3., 4) * std::max(prop.colours, 1),
+                               0.5,
+                               0.,
+                               11. / 360});
     }
     if (steer<bool>("wLoop"))
-      loops_.emplace_back(Loop{std::pow(PDG::get().mass(PDG::W), 2), -1.5, 4. / 3, 2. / 3});
+      loops_.emplace_back(Loop{std::pow(PDG::get().mass(PDG::W), 2), -1.5, 4. / 3, 2. / 3, -7. / 30});
     if (loops_.empty())
       throw CG_FATAL("LightByLight") << "At least one particle must be enabled in the loop.";
   }
@@ -77,9 +80,10 @@ public:
 private:
   /// Properties of one particle species running in the loop
   struct Loop {
-    double mass2;   ///< squared mass [GeV^2]
-    double weight;  ///< \f$N_cQ^4\f$ for fermions, or relative weight to fermions
-    double c, d;    ///< spin-dependent coefficients of the scalar integrals
+    double mass2;       ///< squared mass [GeV^2]
+    double weight;      ///< \f$N_cQ^4\f$ for fermions, or relative weight to fermions
+    double c, d;        ///< spin-dependent coefficients of the scalar integrals
+    double low_energy;  ///< coefficient of \f$\hat s^2/m^4\f$ in \f${\cal M}_{++++}\f$ for \f$\hat s\ll m^2\f$
   };
   /// Independent helicity amplitudes, for one kinematics
   struct Amplitudes {
@@ -113,6 +117,14 @@ private:
     const double s = kin.shat, t = -0.5 * s * (1. - cos_theta), u = -0.5 * s * (1. + cos_theta);
     for (const auto& loop : loops_) {
       const auto m2 = loop.mass2;
+      if (s < LOW_ENERGY * m2) {  // Euler-Heisenberg limit, as the full expression suffers large cancellations
+        const auto norm = loop.weight / (m2 * m2);
+        cache_.pppp += norm * loop.low_energy * s * s;
+        cache_.pmpm += norm * loop.low_energy * u * u;
+        cache_.pmmp += norm * loop.low_energy * t * t;
+        cache_.ppmm -= norm * (s * s + t * t + u * u) / 120.;
+        continue;
+      }
       const std::complex<double> cm2(m2, -1.e-30);  // m^2-i*eps
       const auto b_s = sclbl_b0_(s, cm2), b_t = sclbl_b0_(t, cm2), b_u = sclbl_b0_(u, cm2);
       const auto c_s = sclbl_c0_(s, cm2), c_t = sclbl_c0_(t, cm2), c_u = sclbl_c0_(u, cm2);
@@ -132,6 +144,7 @@ private:
       *amp *= prefactor;
   }
 
+  static constexpr double LOW_ENERGY = 1.e-2;  ///< \f$\hat s/m^2\f$ below which the low-energy limit is used
   std::vector<Loop> loops_;
   mutable Amplitudes cache_;  ///< latest kinematics evaluated (one amplitudes object is built for each process clone)
 };
