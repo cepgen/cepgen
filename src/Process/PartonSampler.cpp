@@ -203,6 +203,10 @@ void CollinearPartonSampler::fluxInitialised() {
 std::vector<IntegrationVariable> CollinearPartonSampler::integrationVariables(const cuts::Initial& cuts) {
   // as for the kT-factorised case, the lower bound must lie well below the flux knee (Q2min ~ (x*m_beam)^2)
   const auto lim_q2 = cuts.q2.at(static_cast<size_t>(side_)).truncate(Limits{1.e-20, 5.});
+  if (lim_q2.min() >= lim_q2.max())
+    throw CG_FATAL("CollinearPartonSampler:integrationVariables")
+        << "Invalid " << sideLabel() << " parton virtuality range: "
+        << cuts.q2.at(static_cast<size_t>(side_)) << " GeV^2 does not overlap with the allowed (1e-20, 5) GeV^2.";
   if (log_parton_virtuality_)
     return {{t_,
              proc::Process::Mapping::exponential,
