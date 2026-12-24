@@ -34,7 +34,8 @@ namespace cepgen::lhapdf {
         : cepgen::CollinearFlux(params),
           pdf_(LHAPDF::mkPDF(steer<std::string>("set"), steer<int>("member"))),
           parton_pdgid_(steer<int>("partonPdgId")),
-          extrapolate_pdf_(steer<bool>("extrapolatePDF")) {
+          extrapolate_pdf_(steer<bool>("extrapolatePDF")),
+          factorisation_scale_(steer<double>("factorisationScale")) {
       const auto& pdf_set = steer<std::string>("set");
       if (!pdf_)
         throw CG_FATAL("lhapdf:CollinearFlux") << "Failed to initialise the LHAPDF evaluator!\n"
@@ -64,12 +65,15 @@ namespace cepgen::lhapdf {
       desc.add("set", "LUXlep-NNPDF31_nlo_as_0118_luxqed"s).setDescription("PDFset to use");
       desc.add("member", 0).setDescription("PDF member");
       desc.addAs<int>("partonPdgId", PDG::photon).setDescription("parton PDG identifier");
+      desc.add("factorisationScale", 91.1876)
+          .setDescription("factorisation scale at which the PDF is evaluated (in GeV)");
       desc.add("extrapolatePDF", false)
           .setDescription("has the PDF? or extrapolate distribution from sum imbalance of other contributions?");
       return desc;
     }
 
     spdgid_t partonPdgId() const override { return parton_pdgid_; }
+    double factorisationScale() const override { return factorisation_scale_; }
     bool fragmenting() const override { return true; }
     double mass2() const override { return mp2_; }
     bool singleThreaded() const override { return true; }  ///< LHAPDF not validated for concurrent use
@@ -91,6 +95,7 @@ namespace cepgen::lhapdf {
     const std::unique_ptr<LHAPDF::PDF> pdf_;
     const spdgid_t parton_pdgid_;
     const bool extrapolate_pdf_;
+    const double factorisation_scale_;
   };
 }  // namespace cepgen::lhapdf
 using LHAPDFCollinearFlux = cepgen::lhapdf::CollinearFlux;
