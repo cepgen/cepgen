@@ -18,6 +18,7 @@
 
 #include <LHAPDF/LHAPDF.h>
 
+#include <cmath>
 #include <numeric>
 
 #include "CepGen/Core/Exception.h"
@@ -50,12 +51,18 @@ namespace cepgen::lhapdf {
             << "PDF set '" << pdf_set << "' does not contain parton with PDG identifier=" << parton_pdgid_ << "!\n"
             << "PDGs handled: " << pdf_->flavors() << ".";
 
+      if (factorisation_scale_ > 0. && !pdf_->inRangeQ(factorisation_scale_))
+        throw CG_FATAL("lhapdf:CollinearFlux")
+            << "Factorisation scale (" << factorisation_scale_ << " GeV) is outside the validity range of PDF set '"
+            << pdf_set << "': " << Limits{std::sqrt(pdf_->q2Min()), std::sqrt(pdf_->q2Max())} << " GeV.";
+
       CG_INFO("lhapdf:CollinearFlux") << "LHAPDF evaluator for collinear parton ("
                                       << static_cast<PDG::Id>(parton_pdgid_) << ") flux initialised.\n\t"
                                       << "PDF set: " << pdf_set << " (flavours: " << pdf_->flavors()
                                       << "), member: " << pdf_->memberID() << ".\n\t"
                                       << "x range: " << Limits{pdf_->xMin(), pdf_->xMax()} << ", "
                                       << "Q^2 range: " << Limits{pdf_->q2Min(), pdf_->q2Max()} << " GeV^2.\n\t"
+                                      << "Factorisation scale: " << factorisation_scale_ << " GeV.\n\t"
                                       << "Extrapolated from other flavours? " << extrapolate_pdf_ << ".";
     }
 

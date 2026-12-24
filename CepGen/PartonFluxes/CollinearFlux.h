@@ -39,8 +39,11 @@ namespace cepgen {
 
     /// Is this (fragmenting) flux already integrated over the remnant squared mass?
     virtual bool mxIntegrated() const { return true; }
+    /// Is this flux already integrated over the parton virtuality?
+    virtual bool q2Integrated() const { return factorisationScale() > 0.; }
+
     /// Factorisation scale for fluxes already integrated over the parton virtuality, in GeV
-    /// \note If 0, flux is differential in \f$\log Q^2\f$
+    /// \note If 0, flux is either differential in \f$\log Q^2\f$, or scale-independent (see q2Integrated())
     virtual double factorisationScale() const { return 0.; }
   };
 }  // namespace cepgen

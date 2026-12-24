@@ -201,7 +201,7 @@ void CollinearPartonSampler::fluxInitialised() {
 }
 
 std::vector<IntegrationVariable> CollinearPartonSampler::integrationVariables(const cuts::Initial& cuts) {
-  if (flux<CollinearFlux>().factorisationScale() > 0.) {  // PDF-like flux, already integrated over the virtuality
+  if (flux<CollinearFlux>().q2Integrated()) {  // e.g. PDF-like flux, already integrated over the virtuality
     t_ = 0.;
     return {};
   }
@@ -209,8 +209,8 @@ std::vector<IntegrationVariable> CollinearPartonSampler::integrationVariables(co
   const auto lim_q2 = cuts.q2.at(static_cast<size_t>(side_)).truncate(Limits{1.e-20, 5.});
   if (lim_q2.min() >= lim_q2.max())
     throw CG_FATAL("CollinearPartonSampler:integrationVariables")
-        << "Invalid " << sideLabel() << " parton virtuality range: "
-        << cuts.q2.at(static_cast<size_t>(side_)) << " GeV^2 does not overlap with the allowed (1e-20, 5) GeV^2.";
+        << "Invalid " << sideLabel() << " parton virtuality range: " << cuts.q2.at(static_cast<size_t>(side_))
+        << " GeV^2 does not overlap with the allowed (1e-20, 5) GeV^2.";
   if (log_parton_virtuality_)
     return {{t_,
              proc::Process::Mapping::exponential,
@@ -228,9 +228,11 @@ Momentum CollinearPartonSampler::partonMomentum() const {
 bool CollinearPartonSampler::elastic() const { return elastic_beam_ || flux<CollinearFlux>().mxIntegrated(); }
 
 double CollinearPartonSampler::weight(double x, double mx2) const {
-  if (const auto mu_f = flux<CollinearFlux>().factorisationScale(); mu_f > 0.)
-    return flux<CollinearFlux>().fluxQ2(x, mu_f * mu_f);
-  if (elastic())  // elastic emission, or flux already integrated over remnant mass
-    return flux<CollinearFlux>().fluxQ2(x, t_) / t_;
-  return flux<CollinearFlux>().fluxQ2MX2(x, t_, mx2) / t_;  // remnant mass integration also integrates flux
+  const auto& coll_flux = flux<CollinearFlux>();
+  const auto q2_integrated = coll_flux.q2Integrated();
+  const auto scale2 = q2_integrated ? std::pow(coll_flux.factorisationScale(), 2) : t_,
+             jacobian = q2_integrated ? 1. : 1. / t_;  // dQ^2/Q^2 only if the virtuality is to be integrated
+  if (elastic())                                       // elastic emission, or flux already integrated over remnant mass
+    return coll_flux.fluxQ2(x, scale2) * jacobian;
+  return coll_flux.fluxQ2MX2(x, scale2, mx2) * jacobian;  // remnant mass integration also integrates flux
 }
