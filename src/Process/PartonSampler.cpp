@@ -201,6 +201,10 @@ void CollinearPartonSampler::fluxInitialised() {
 }
 
 std::vector<IntegrationVariable> CollinearPartonSampler::integrationVariables(const cuts::Initial& cuts) {
+  if (flux<CollinearFlux>().factorisationScale() > 0.) {  // PDF-like flux, already integrated over the virtuality
+    t_ = 0.;
+    return {};
+  }
   // as for the kT-factorised case, the lower bound must lie well below the flux knee (Q2min ~ (x*m_beam)^2)
   const auto lim_q2 = cuts.q2.at(static_cast<size_t>(side_)).truncate(Limits{1.e-20, 5.});
   if (lim_q2.min() >= lim_q2.max())
@@ -224,6 +228,8 @@ Momentum CollinearPartonSampler::partonMomentum() const {
 bool CollinearPartonSampler::elastic() const { return elastic_beam_ || flux<CollinearFlux>().mxIntegrated(); }
 
 double CollinearPartonSampler::weight(double x, double mx2) const {
+  if (const auto mu_f = flux<CollinearFlux>().factorisationScale(); mu_f > 0.)
+    return flux<CollinearFlux>().fluxQ2(x, mu_f * mu_f);
   if (elastic())  // elastic emission, or flux already integrated over remnant mass
     return flux<CollinearFlux>().fluxQ2(x, t_) / t_;
   return flux<CollinearFlux>().fluxQ2MX2(x, t_, mx2) / t_;  // remnant mass integration also integrates flux
