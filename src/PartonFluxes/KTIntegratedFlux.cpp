@@ -17,6 +17,7 @@
  */
 
 #include <cmath>
+#include <functional>
 
 #include "CepGen/Core/Exception.h"
 #include "CepGen/Integration/Integrator.h"
@@ -66,21 +67,35 @@ public:
     return desc;
   }
 
+  // for a given remnant mass, the kT integration is equivalent to the virtuality one
+  bool q2Integrated() const override { return true; }
+  bool mxIntegrated() const override { return !flux_->fragmenting() || flux_->mxIntegrated(); }
+
   double fluxQ2(double x, double q2) const override {
-    if (!x_range_.contains(x, true))
-      return 0.;
-    return 2. * M_PI *
-           integrator_->integrate([this, &x, &q2](double kt2) { return flux_->fluxQ2(x, kt2, q2); }, kt2_range_);
+    if (mxIntegrated())  // no virtuality dependence left
+      return fluxMX2(x, mass2());
+    return integrate(x, [this, &x, &q2](double kt2) { return flux_->fluxQ2(x, kt2, q2); });
   }
 
+  double fluxQ2MX2(double x, double /*q2*/, double mx2) const override { return fluxMX2(x, mx2); }
+
   double fluxMX2(double x, double mx2) const override {
-    if (!x_range_.contains(x, true))
-      return 0.;
-    return 2. * M_PI *
-           integrator_->integrate([this, &x, &mx2](double kt2) { return flux_->fluxMX2(x, kt2, mx2); }, kt2_range_);
+    return integrate(x, [this, &x, &mx2](double kt2) { return flux_->fluxMX2(x, kt2, mx2); });
   }
 
 private:
+  /// Integrate a kt-dependent flux, x dN/(dx dkt^2), over log(kt^2) to resolve its low-kt peak
+  double integrate(double x, const std::function<double(double)>& flux) const {
+    if (!x_range_.contains(x, true))
+      return 0.;
+    return integrator_->integrate(
+        [&flux](double log_kt2) {
+          const auto kt2 = std::exp(log_kt2);
+          return kt2 * flux(kt2);
+        },
+        kt2_range_.truncate(Limits{1.e-20, 1.e10}).compute(std::log));
+  }
+
   const std::unique_ptr<Integrator> integrator_;
   const std::unique_ptr<KTFlux> flux_;
   const Limits kt2_range_;

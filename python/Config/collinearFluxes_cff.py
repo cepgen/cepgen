@@ -24,10 +24,11 @@ class ProtonFlux:
             formFactors = Module('InelasticNucleon')
         )
     )
-    def LHAPDF(pdfset: str='', extrapolatePDF: bool=False):
+    def LHAPDF(pdfset: str='', extrapolatePDF: bool=False, factorisationScale: float=91.1876):
         return Module('lhapdf',
             set = pdfset,
-            extrapolatePDF = extrapolatePDF)
+            extrapolatePDF = extrapolatePDF,
+            factorisationScale = factorisationScale)
     LHAPDFLUXlep = LHAPDF(
         pdfset = 'LUXlep-NNPDF31_nlo_as_0118_luxqed',
         extrapolatePDF = False

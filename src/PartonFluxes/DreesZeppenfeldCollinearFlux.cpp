@@ -1,6 +1,6 @@
 /*
  *  CepGen: a central exclusive processes event generator
- *  Copyright (C) 2023-2025  Laurent Forthomme
+ *  Copyright (C) 2023-2026  Laurent Forthomme
  *
  *  This program is free software: you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -26,8 +26,7 @@
 using namespace cepgen;
 using namespace std::string_literals;
 
-/// Virtuality-dependent Drees-Zeppenfeld photon flux
-/// \note Corresponds to PDF:Proton2gammaSet=2 in Pythia 8
+/// Virtuality-integrated Drees-Zeppenfeld photon flux
 /// \cite Drees:1988pp
 class DreesZeppenfeldCollinearFlux final : public CollinearFlux {
 public:
@@ -38,8 +37,8 @@ public:
 
   static ParametersDescription description() {
     auto desc = CollinearFlux::description();
-    desc.setDescription("Drees-Zeppenfeld Q^{2}-dependent flux");
-    desc.add("scale", 0.71).setDescription("factorisation scale (in GeV^2)");
+    desc.setDescription("Drees-Zeppenfeld Q^{2}-integrated flux");
+    desc.add("scale", 0.71).setDescription("dipole form factor scale (in GeV^2)");
     desc.add("coeffsA"s, std::vector{-11. / 6, 3., -1.5, 1. / 3});
     return desc;
   }
@@ -47,12 +46,13 @@ public:
   bool fragmenting() const override { return true; }
   spdgid_t partonPdgId() const override { return PDG::photon; }
 
-  double fluxQ2(double x, double q2) const override {
+  bool q2Integrated() const override { return true; }
+
+  double fluxQ2(double x, double /*q2*/) const override {  // dipole form factor integrated over the virtuality
     if (!x_range_.contains(x, true))
       return 0.;
     const auto q2min = utils::kt::q2(x, 0. /* kt2 */, mp2_);
-    const auto fq4 = std::pow(1 + q2 / scale_, -4);  // Q^2-dependent form factor
-    return alpha_over_pi_ * 0.5 * (1. + std::pow(1. - x, 2)) * factorA(1. + scale_ / q2min) * fq4;
+    return alpha_over_pi_ * 0.5 * (1. + std::pow(1. - x, 2)) * factorA(1. + scale_ / q2min);
   }
 
 private:

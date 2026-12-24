@@ -1,6 +1,6 @@
 /*
  *  CepGen: a central exclusive processes event generator
- *  Copyright (C) 2023-2025  Laurent Forthomme
+ *  Copyright (C) 2023-2026  Laurent Forthomme
  *
  *  This program is free software: you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -25,6 +25,7 @@
 #include "CepGen/PartonFluxes/CollinearFlux.h"
 #include "CepGen/Physics/HeavyIon.h"
 #include "CepGen/Physics/PDG.h"
+#include "CepGen/Physics/Utils.h"
 
 using namespace std::string_literals;
 
@@ -36,7 +37,8 @@ namespace cepgen::pythia8 {
           type_(steer<std::string>("type")),
           parton_pdgid_(steer<pdgid_t>("partonPdgId")),
           beam_pdgid_(steer<pdgid_t>("beamPdgId")),
-          mass2_(PDG::get().mass(beam_pdgid_)) {
+          mass2_(PDG::get().mass(beam_pdgid_)),
+          factorisation_scale_(steer<double>("factorisationScale")) {
       if (type_ == "Lepton") {
         const auto lepton_params = steer<ParametersList>("leptonParameters");
         info_.reset(new Pythia8::Info);
@@ -80,6 +82,8 @@ namespace cepgen::pythia8 {
           .allow("Nucleus2gamma", "photon-from-HI emission")
           .allow("ProtonPoint", "point-like photon emission from proton")
           .setDescription("type of PDF evaluator to use");
+      desc.add("factorisationScale", 91.1876)
+          .setDescription("factorisation scale the PDF is evaluated at (in GeV, unused for 'Proton2gammaDZ')");
       desc.addAs<pdgid_t>("partonPdgId", PDG::photon).setDescription("parton PDG identifier");
       desc.addAs<pdgid_t>("beamPdgId", PDG::proton).setDescription("beam particle PDG identifier");
       auto lepton_desc = ParametersDescription();
@@ -96,9 +100,18 @@ namespace cepgen::pythia8 {
     bool fragmenting() const override { return true; }
     double mass2() const override { return mass2_; }
 
+    /// All evaluators but the Q^2-differential Drees-Zeppenfeld flux are integrated over the virtuality
+    bool q2Integrated() const override { return type_ != "Proton2gammaDZ"; }
+    double factorisationScale() const override { return q2Integrated() ? factorisation_scale_ : 0.; }
+
     double fluxQ2(double x, double q2) const override {
       if (x == 0. || x < pdf_->getXmin())
         return 0.;
+      if (!q2Integrated()) {  // Pythia flux is differential in Q^2, sampler expects it to be in log(Q^2)
+        if (q2 < utils::kt::q2(x, 0., mp2_))  // kinematic limit is not enforced by Pythia
+          return 0.;
+        return q2 * pdf_->xf(parton_pdgid_, x, q2);
+      }
       return pdf_->xf(parton_pdgid_, x, q2);
     }
 
@@ -109,6 +122,7 @@ namespace cepgen::pythia8 {
     const spdgid_t parton_pdgid_;
     const spdgid_t beam_pdgid_;
     const double mass2_;
+    const double factorisation_scale_;
   };
 }  // namespace cepgen::pythia8
 using PythiaCollinearFlux = cepgen::pythia8::CollinearFlux;
