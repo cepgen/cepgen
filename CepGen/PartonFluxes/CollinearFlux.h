@@ -29,15 +29,19 @@ namespace cepgen {
 
     static ParametersDescription description();
 
+    bool ktFactorised() const final { return false; }
+
     virtual double fluxQ2(double x, double q2) const;         ///< Compute the collinear flux for an x/virtuality
     virtual double fluxMX2(double x, double mf2 = 0.) const;  ///< Compute the collinear flux for an x/remnant mass
-    /// Is this (fragmenting) flux already integrated over the remnant squared mass?
-    virtual bool mxIntegrated() const { return true; }
     /// Collinear flux differential in the remnant squared mass, \f$\mathrm{d}f/\mathrm{d}m_X^2\f$, for an
     /// x/virtuality/remnant squared mass (only if !mxIntegrated())
     virtual double fluxQ2MX2(double x, double q2, double mx2) const;
 
-    bool ktFactorised() const final { return false; }
+    /// Is this (fragmenting) flux already integrated over the remnant squared mass?
+    virtual bool mxIntegrated() const { return true; }
+    /// Factorisation scale for fluxes already integrated over the parton virtuality, in GeV
+    /// \note If 0, flux is differential in \f$\log Q^2\f$
+    virtual double factorisationScale() const { return 0.; }
   };
 }  // namespace cepgen
 
