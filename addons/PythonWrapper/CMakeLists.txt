@@ -19,12 +19,32 @@ if(NOT pybind11_FOUND)
   return()
 endif()
 
+#----- installation directory of the Python module, relative to the installation prefix unless absolute
+set(CEPGEN_INSTALL_PYTHONDIR "" CACHE STRING
+    "Installation directory for the Python module (default: <libdir>/pythonX.Y/site-packages)")
+if(NOT CEPGEN_INSTALL_PYTHONDIR)
+  set(CEPGEN_INSTALL_PYTHONDIR
+      "${CMAKE_INSTALL_LIBDIR}/python${Python_VERSION_MAJOR}.${Python_VERSION_MINOR}/site-packages")
+endif()
+cmake_path(ABSOLUTE_PATH CEPGEN_INSTALL_PYTHONDIR BASE_DIRECTORY "${CMAKE_INSTALL_PREFIX}" NORMALIZE
+           OUTPUT_VARIABLE full_pythondir)
+cmake_path(RELATIVE_PATH CMAKE_INSTALL_FULL_LIBDIR BASE_DIRECTORY "${full_pythondir}"
+           OUTPUT_VARIABLE pythondir_to_libdir)
+if(APPLE)
+  set(rpath_origin "@loader_path")
+else()
+  set(rpath_origin "$ORIGIN")
+endif()
+
 #----- build the pybind11 Python binding module
 pybind11_add_module(pycepgen NO_EXTRAS src/PythonWrapper.cpp src/Types.cpp)
 target_link_libraries(pycepgen PRIVATE CepGen)
 set_target_properties(pycepgen PROPERTIES CXX_VISIBILITY_PRESET default VISIBILITY_INLINES_HIDDEN OFF)
+# the module is not installed along with the core library
+set_target_properties(pycepgen PROPERTIES INSTALL_RPATH
+  "${rpath_origin}/${pythondir_to_libdir};${CMAKE_INSTALL_RPATH}")
 target_include_directories(pycepgen PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-install(TARGETS pycepgen DESTINATION ${CMAKE_INSTALL_LIBDIR} COMPONENT python)
+install(TARGETS pycepgen DESTINATION "${CEPGEN_INSTALL_PYTHONDIR}" COMPONENT python)
 
 #----- build the object
 enable_testing()
@@ -43,6 +63,8 @@ cepgen_build(CepGenPython
     LIBRARIES ${Python_LIBRARIES}
     INCLUDES ${CMAKE_CURRENT_SOURCE_DIR} ${Python_INCLUDE_DIRS} ${pybind11_INCLUDE_DIRS}
     COMPONENT python)
+target_compile_definitions(CepGenPython PRIVATE CEPGEN_INSTALL_PYTHONDIR="${CEPGEN_INSTALL_PYTHONDIR}"
+                                                CEPGEN_INSTALL_FULL_PYTHONDIR="${full_pythondir}")
 install(DIRECTORY CepGenPython
     DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
     COMPONENT python)

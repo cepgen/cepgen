@@ -97,6 +97,7 @@ CepGen add-on library interfacing the Pythia 8 hadronisation and decay engine.
     -DCMAKE_Fortran_FLAGS="%{build_fflags}" \
     -DCEPGEN_VERSION_OVERRIDE=%{version} \
     -DCMAKE_BUILD_UTILS=ON \
+    -DCEPGEN_INSTALL_PYTHONDIR=%{python3_sitearch} \
     -DCMAKE_BUILD_TESTS=%{?with_tests:ON}%{!?with_tests:OFF}
 %cmake_build
 
@@ -114,6 +115,7 @@ export CEPGEN_PATH=%{_builddir}/%{name}-%{version}
 %doc README.md CHANGELOG
 %{_bindir}/*
 %{_libdir}/*.so
+%{python3_sitearch}/pycepgen*.so
 %exclude %{_libdir}/libCepGenLHAPDF.so
 %exclude %{_datadir}/CepGen/addons.d/CepGenLHAPDF.txt
 %exclude %{_libdir}/libCepGenHepMC3.so

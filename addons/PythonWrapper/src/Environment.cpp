@@ -72,9 +72,23 @@ Environment::Environment(const ParametersList& params) : SteeredObject(params) {
     setProgramName(name);
 
   const auto sys = py::module_::import("sys");
-  if (start_interpreter)
+  if (start_interpreter) {
     sys.attr(NUM_ENVIRONMENTS) = 1;
-  else if (py::hasattr(sys, NUM_ENVIRONMENTS))
+    // look for the pycepgen module along with this version of CepGen before the standard Python paths, where another
+    // version may be found; its location is not added to these paths as it may be shared with other Python packages
+    py::list module_paths;
+    for (const auto& path : utils::env::searchPaths())
+      module_paths.append(path);
+    module_paths.append((fs::path(utils::env::get("CEPGEN_PATH", ".")) / CEPGEN_INSTALL_PYTHONDIR).string());
+    module_paths.append(CEPGEN_INSTALL_FULL_PYTHONDIR);
+    const auto path_finder = py::module_::import("importlib.machinery").attr("PathFinder");
+    const py::cpp_function find_spec(
+        [path_finder, module_paths](const std::string& name, const py::args&, const py::kwargs&) {
+          return name == "pycepgen" ? py::object(path_finder.attr("find_spec")(name, module_paths)) : py::none();
+        });
+    sys.attr("meta_path")
+        .attr("insert")(0, py::module_::import("types").attr("SimpleNamespace")(py::arg("find_spec") = find_spec));
+  } else if (py::hasattr(sys, NUM_ENVIRONMENTS))
     sys.attr(NUM_ENVIRONMENTS) = py::cast<int>(sys.attr(NUM_ENVIRONMENTS)) + 1;
 }
 
