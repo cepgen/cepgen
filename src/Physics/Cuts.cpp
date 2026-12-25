@@ -27,7 +27,7 @@ using namespace cepgen;
 using namespace cepgen::cuts;
 using namespace std::string_literals;
 
-Central::Central() : SteeredObject(ParametersList{}) {}
+Central::Central() : Central(ParametersList{}) {}
 
 Central::Central(const ParametersList& params) : SteeredObject(params) {
   (*this)
