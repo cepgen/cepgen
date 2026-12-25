@@ -84,6 +84,12 @@ int main(int argc, char* argv[]) {
       CG_TEST_EQUAL(cs.at(0).integerPdgId(), cepgen::PDG::Z, proc_name + " first outgoing particle");
       CG_TEST_EQUAL(cs.at(1).integerPdgId(), cepgen::PDG::Z, proc_name + " second outgoing particle");
     }
+    if (proc_name == "pptopp"s) {
+      const auto& cs = proc->event()(cepgen::Particle::Role::CentralSystem);
+      CG_TEST_EQUAL(cs.size(), 2, proc_name + " outgoing state");
+      CG_TEST_EQUAL(cs.at(0).integerPdgId(), cepgen::PDG::photon, proc_name + " first outgoing particle");
+      CG_TEST_EQUAL(cs.at(1).integerPdgId(), cepgen::PDG::photon, proc_name + " second outgoing particle");
+    }
   }
 
   CG_TEST_SUMMARY;
