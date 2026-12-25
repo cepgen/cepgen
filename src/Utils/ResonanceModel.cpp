@@ -111,7 +111,7 @@ namespace cepgen {
     double scale() const override { return sigma_; }
 
   private:
-    static constexpr double prefactor_ = 1. / std::sqrt(2. * M_PI);
+    static constexpr double prefactor_ = 0.5 * M_2_SQRTPI * M_SQRT1_2;  // 1/sqrt(2*pi)
     const double sigma_;
   };
 
