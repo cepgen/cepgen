@@ -35,8 +35,8 @@ namespace cepgen {
     friend std::ostream& operator<<(std::ostream&, const CutsList&);
 
     cuts::Initial initial;        ///< Cuts on the initial particles kinematics
-    cuts::Central central;        ///< Cuts on the central system produced
-    PerIdCuts central_particles;  ///< Cuts on the central individual particles
+    cuts::Central central;        ///< Cuts on the central system, before its decay/fragmentation
+    PerIdCuts central_particles;  ///< Cuts on the central individual particles, including decay products
     cuts::Remnants remnants;      ///< Cuts on the beam remnants system
   };
 }  // namespace cepgen
