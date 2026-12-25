@@ -32,7 +32,8 @@
 
 using namespace cepgen;
 
-/// A Markov chain (Metropolis-Hastings) worker producing unit-weight, but correlated events
+/// A Markov chain (Metropolis-Hastings) worker producing unit-weight (but correlated) events
+/// \cite Kroeninger:2014bwa, \cite LaCagnina:2024wcc
 class MarkovChainGeneratorWorker final : public GeneratorWorker {
 public:
   explicit MarkovChainGeneratorWorker(const ParametersList& params)
