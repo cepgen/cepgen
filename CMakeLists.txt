@@ -69,7 +69,7 @@ set(CMAKE_INSTALL_RPATH_USE_LINK_PATH FALSE)
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 
 set(CEPGEN_PATH ${PROJECT_SOURCE_DIR})
-set(CEPGEN_CORE_EXT dl)
+set(CEPGEN_CORE_EXT ${CMAKE_DL_LIBS})
 set(CEPGEN_EXTRA_SEARCH_PATHS "" CACHE STRING
   "Additional runtime search paths for libraries and data files (e.g. a package manager's shared prefix)")
 set(CEPGEN_ADDONS_FILE "${CMAKE_CURRENT_BINARY_DIR}/CepGenAddOns.txt")
