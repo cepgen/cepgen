@@ -19,9 +19,13 @@
 #ifndef CepGen_Utils_Message_h
 #define CepGen_Utils_Message_h
 
+#include <array>
+#include <map>
 #include <set>
 #include <sstream>
+#include <string>
 #include <unordered_map>
+#include <vector>
 
 #include "CepGen/Utils/Logger.h"
 
