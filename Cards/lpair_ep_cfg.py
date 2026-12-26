@@ -11,6 +11,8 @@ process = cepgen.Module('lpair',
     processParameters = cepgen.Parameters(
         mode = cepgen.ProcessMode.ElasticElastic,
         pair = PDG.muon,
+        #--- lepton-hadron survival factor
+        #survivalFactor = cepgen.Module('leptonHadron'),
     ),
     inKinematics = cepgen.Parameters(
         pdgIds = (2212, 11),
