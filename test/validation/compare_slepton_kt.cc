@@ -136,7 +136,7 @@ int main(int argc, char* argv[]) {
     if (module_name == "mg5_aMC") {
       proc += "<process:'"s + mg5_process + "'";
       proc += "<model:'"s + mg5_model + "'";
-      proc += "<modelParameters/MASS/"s + std::to_string(pdg_id) + ":" + std::to_string(mass);  // slepton mass (SLHA)
+      proc += "<modelParameters/mass/"s + std::to_string(pdg_id) + ":" + std::to_string(mass);  // slepton mass (SLHA)
     } else
       proc_params.set<int>("pair", pdg_id);
     pars.setProcess(cepgen::ProcessFactory::get().build(proc, proc_params));
