@@ -84,8 +84,11 @@ int main(int argc, char* argv[]) {
           .book(
               "acop", "$1-|\\Delta\\phi(\\tilde{l}^{+}\\tilde{l}^{-})/\\pi|$", "", cepgen::utils::Hist1D(50, {0., 1.}))
           .book("mx", "$M_{X}$", "GeV", cepgen::utils::Hist1D(50, {0., 1000.}));
-      for (const auto& plot : {"invmass", "ptpair", "ptlead", "ptsublead", "acop", "mx"})
+      for (const auto& plot : {"invmass", "ptpair", "ptlead", "ptsublead", "acop", "mx"}) {
         drawMode(plot) |= cepgen::utils::Drawer::Mode::logy;
+        if (ratio_plot)
+          drawMode(plot) |= cepgen::utils::Drawer::Mode::ratio;
+      }
     }
     void process(const cepgen::Event& evt) override {
       const auto &cm = evt(cepgen::Particle::Role::Intermediate).at(0).momentum(),
@@ -106,6 +109,7 @@ int main(int argc, char* argv[]) {
           .fill("acop", 1. - fabs(pl1.deltaPhi(pl2) * M_1_PI))
           .fill("mx", evt(cepgen::Particle::Role::OutgoingBeam1).at(0).momentum().mass());
     }
+    bool ratio_plot{false};
   };
 
   cepgen::Generator gen;
@@ -123,6 +127,7 @@ int main(int argc, char* argv[]) {
           .set("numThreads", num_threads)
           .set("pathTemplate", filename)
           .set("plotter", cepgen::ParametersList().setName(plotter).feed(plotter).set("format", "png,pdf"s)));
+  comp.ratio_plot = ratio_plot;
 
   auto& pars = gen.runParameters();
   for (const auto& proc_name : processes) {
@@ -136,7 +141,7 @@ int main(int argc, char* argv[]) {
     if (module_name == "mg5_aMC") {
       proc += "<process:'"s + mg5_process + "'";
       proc += "<model:'"s + mg5_model + "'";
-      proc += "<modelParameters/MASS/"s + std::to_string(pdg_id) + ":" + std::to_string(mass);  // slepton mass (SLHA)
+      proc += "<modelParameters/mass/"s + std::to_string(pdg_id) + ":" + std::to_string(mass);  // slepton mass (SLHA)
     } else
       proc_params.set<int>("pair", pdg_id);
     pars.setProcess(cepgen::ProcessFactory::get().build(proc, proc_params));
