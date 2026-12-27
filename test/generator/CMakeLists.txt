@@ -1,7 +1,12 @@
+#--- the common hadronisation test requires an algorithm as argument: build it, but only register it per algorithm (see below)
+file(GLOB generator_tests *.cc)
+list(FILTER generator_tests EXCLUDE REGEX "/ktfactor_proc_hadronisation\\.cc$")
 cepgen_test_category(NAME "Generator"
-                     SOURCES *.cc
+                     SOURCES ${generator_tests}
                      FSOURCES *.f)
-set_tests_properties(ktfactor_proc_hadronisation PROPERTIES DISABLED TRUE)  # requires an algorithm as argument
+cepgen_add_sources(SOURCES ktfactor_proc_hadronisation.cc
+                   LIBRARIES CepGen
+                   OUTPUTS hadronisation_tests)
 
 #--- one instance of the common kt-factorised hadronisation test per algorithm registered by the add-ons
 get_property(hadronisers GLOBAL PROPERTY CEPGEN_HADRONISERS_TO_TEST)
