@@ -43,9 +43,9 @@ int main(int argc, char* argv[]) {
     twice.reset();
     CG_TEST_EQUAL((*sum)({1.5, 2.}), 3.5, "second functional, after destruction of the first one");
   }
-  {  // the interpreter was finalised, and has to be restarted
+  {  // no environment is left at this stage, but the interpreter is still running
     const auto inverse = build("1/x", {"x"});
-    CG_TEST_EQUAL((*inverse)(2.), 0.5, "functional in a new interpreter");
+    CG_TEST_EQUAL((*inverse)(2.), 0.5, "functional in a new environment");
     const auto division_by_zero = [&inverse]() { (void)(*inverse)(0.); };
     CG_TEST_EXCEPT(division_by_zero, "Python exception in evaluation");
     CG_TEST_EQUAL((*inverse)(4.), 0.25, "functional evaluation after a Python exception");

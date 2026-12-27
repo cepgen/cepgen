@@ -27,6 +27,7 @@
 #include "CepGen/Core/Exception.h"
 #include "CepGen/Utils/Environment.h"
 #include "CepGen/Utils/Filesystem.h"
+#include "CepGen/Utils/String.h"
 
 using namespace cepgen;
 using namespace cepgen::python;
@@ -74,8 +75,15 @@ Environment::Environment(const ParametersList& params) : SteeredObject(params) {
   const auto sys = py::module_::import("sys");
   if (start_interpreter)
     sys.attr(NUM_ENVIRONMENTS) = 1;
-  else if (py::hasattr(sys, NUM_ENVIRONMENTS))
+  else if (py::hasattr(sys, NUM_ENVIRONMENTS)) {
     sys.attr(NUM_ENVIRONMENTS) = py::cast<int>(sys.attr(NUM_ENVIRONMENTS)) + 1;
+    // PYTHONPATH is only parsed when the interpreter is started: account for the paths added since then
+    auto sys_path = py::cast<py::list>(sys.attr("path"));
+    int position{0};  // these have precedence over the standard library
+    for (const auto& path : utils::split(utils::env::get("PYTHONPATH"), ':'))
+      if (!path.empty() && !sys_path.contains(path))
+        sys_path.insert(position++, path);
+  }
 }
 
 Environment::~Environment() {
@@ -85,19 +93,17 @@ Environment::~Environment() {
           << "Python environment is set to be finalised while it was not initialised in the first place.";
       return;
     }
-    bool last_environment{false};
-    {  // all Python objects and the GIL guard have to be released before finalising the interpreter
-      const py::gil_scoped_acquire gil;
-      if (const auto sys = py::module_::import("sys"); py::hasattr(sys, NUM_ENVIRONMENTS)) {
-        const auto num_environments = py::cast<int>(sys.attr(NUM_ENVIRONMENTS)) - 1;
-        sys.attr(NUM_ENVIRONMENTS) = num_environments;
-        last_environment = num_environments == 0;
-      }
+    const py::gil_scoped_acquire gil;
+    if (const auto sys = py::module_::import("sys"); py::hasattr(sys, NUM_ENVIRONMENTS)) {
+      const auto num_environments = py::cast<int>(sys.attr(NUM_ENVIRONMENTS)) - 1;
+      sys.attr(NUM_ENVIRONMENTS) = num_environments;
+      if (num_environments == 0)
+        for (const auto* stream : {"stdout", "stderr"})
+          if (const py::object output = sys.attr(stream); !output.is_none())
+            output.attr("flush")();
     }
-    if (last_environment)
-      py::finalize_interpreter();
   } catch (...) {  // a destructor should never throw
-    std::fputs("Failed to finalise the Python environment.\n", stderr);
+    std::fputs("Failed to release the Python environment.\n", stderr);
   }
 }
 

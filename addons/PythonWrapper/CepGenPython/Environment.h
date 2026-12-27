@@ -25,13 +25,14 @@
 
 namespace cepgen::python {
   /// Python interpreter lifetime manager
+  /// \note The interpreter is started along with the first environment, and kept alive until the end of the program
   /// \note First/last environments must live in same thread (Python C API)
   class Environment : SteeredObject<Environment> {
   public:
     explicit Environment(const ParametersList&);  ///< Initialise the python environment
     Environment(const Environment&) = delete;
     Environment& operator=(const Environment&) = delete;
-    ~Environment() override;  ///< Finalise the python environment
+    ~Environment() override;  ///< Release the python environment
 
     static ParametersDescription description();
 
