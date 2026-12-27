@@ -27,6 +27,7 @@
 #include "CepGen/Core/Exception.h"
 #include "CepGen/Utils/Environment.h"
 #include "CepGen/Utils/Filesystem.h"
+#include "CepGen/Utils/String.h"
 
 using namespace cepgen;
 using namespace cepgen::python;
@@ -74,8 +75,15 @@ Environment::Environment(const ParametersList& params) : SteeredObject(params) {
   const auto sys = py::module_::import("sys");
   if (start_interpreter)
     sys.attr(NUM_ENVIRONMENTS) = 1;
-  else if (py::hasattr(sys, NUM_ENVIRONMENTS))
+  else if (py::hasattr(sys, NUM_ENVIRONMENTS)) {
     sys.attr(NUM_ENVIRONMENTS) = py::cast<int>(sys.attr(NUM_ENVIRONMENTS)) + 1;
+    // PYTHONPATH is only parsed when the interpreter is started: account for the paths added since then
+    auto sys_path = py::cast<py::list>(sys.attr("path"));
+    int position{0};  // these have precedence over the standard library
+    for (const auto& path : utils::split(utils::env::get("PYTHONPATH"), ':'))
+      if (!path.empty() && !sys_path.contains(path))
+        sys_path.insert(position++, path);
+  }
 }
 
 Environment::~Environment() {
