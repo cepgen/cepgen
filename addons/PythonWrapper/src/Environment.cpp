@@ -85,19 +85,17 @@ Environment::~Environment() {
           << "Python environment is set to be finalised while it was not initialised in the first place.";
       return;
     }
-    bool last_environment{false};
-    {  // all Python objects and the GIL guard have to be released before finalising the interpreter
-      const py::gil_scoped_acquire gil;
-      if (const auto sys = py::module_::import("sys"); py::hasattr(sys, NUM_ENVIRONMENTS)) {
-        const auto num_environments = py::cast<int>(sys.attr(NUM_ENVIRONMENTS)) - 1;
-        sys.attr(NUM_ENVIRONMENTS) = num_environments;
-        last_environment = num_environments == 0;
-      }
+    const py::gil_scoped_acquire gil;
+    if (const auto sys = py::module_::import("sys"); py::hasattr(sys, NUM_ENVIRONMENTS)) {
+      const auto num_environments = py::cast<int>(sys.attr(NUM_ENVIRONMENTS)) - 1;
+      sys.attr(NUM_ENVIRONMENTS) = num_environments;
+      if (num_environments == 0)
+        for (const auto* stream : {"stdout", "stderr"})
+          if (const py::object output = sys.attr(stream); !output.is_none())
+            output.attr("flush")();
     }
-    if (last_environment)
-      py::finalize_interpreter();
   } catch (...) {  // a destructor should never throw
-    std::fputs("Failed to finalise the Python environment.\n", stderr);
+    std::fputs("Failed to release the Python environment.\n", stderr);
   }
 }
 
