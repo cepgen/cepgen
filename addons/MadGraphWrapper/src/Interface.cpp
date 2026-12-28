@@ -214,8 +214,14 @@ void Interface::generateLibrary(const fs::path& proc_path, const fs::path& in_pa
 
   CG_DEBUG("mg5amc:Interface:generateLibrary") << "Subprocess list: " << processes << ".";
 
-  if (processes.size() != 1)
-    throw CG_FATAL("mg5amc:Interface:generateLibrary") << "Currently only single-process cases are supported!";
+  if (processes.empty())
+    throw CG_FATAL("mg5amc:Interface:generateLibrary")
+        << "No subprocess found in " << in_path << ". The mg5_aMC process generation likely failed; "
+        << "see its output above.";
+  if (processes.size() > 1)
+    throw CG_FATAL("mg5amc:Interface:generateLibrary")
+        << "Currently only single-process cases are supported! Found " << processes.size()
+        << " subprocesses: " << processes << ".";
 
   // find all model source files
   for (const auto& f : fs::directory_iterator(in_path / "src"))

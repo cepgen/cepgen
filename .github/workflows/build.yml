@@ -12,13 +12,13 @@ env:
   BUILD_TYPE: Release  # Release, Debug, RelWithDebInfo, etc
   CEPGEN_PATH: /Package
   CG_CI: True
-  MG5_aMC_VERSION: 3.6.0
+  MG5_aMC_VERSION: 3.6.7  # >= 3.6.1 required for Python >= 3.13 (PEP 667)
 
 jobs:
   build:
     runs-on: ubuntu-latest
     container:
-      image: 'laufor/ci-images:cepgen-fedora40'
+      image: 'laufor/ci-images:cepgen-fedora45'
       options: -v ${{ github.workspace }}:/Package
     steps:
     - uses: actions/checkout@v7
@@ -72,7 +72,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     container:
-      image: 'laufor/ci-images:cepgen-fedora40'
+      image: 'laufor/ci-images:cepgen-fedora45'
       options: -v ${{ github.workspace }}:/Package
     steps:
     - uses: actions/checkout@v7
@@ -93,7 +93,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     container:
-      image: 'laufor/ci-images:cepgen-fedora40'
+      image: 'laufor/ci-images:cepgen-fedora45'
       options: -v ${{ github.workspace }}:/Package
     steps:
     - uses: actions/checkout@v7
@@ -121,7 +121,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     container:
-      image: 'laufor/ci-images:cepgen-fedora40'
+      image: 'laufor/ci-images:cepgen-fedora45'
       options: -v ${{ github.workspace }}:/Package
     steps:
     - uses: actions/checkout@v7
@@ -156,7 +156,7 @@ jobs:
       - benchmark
     runs-on: ubuntu-latest
     container:
-      image: 'laufor/ci-images:cepgen-fedora40'
+      image: 'laufor/ci-images:cepgen-fedora45'
       options: -v ${{ github.workspace }}:/Package
     steps:
     - uses: actions/checkout@v7
