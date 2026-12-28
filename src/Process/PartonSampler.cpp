@@ -160,13 +160,16 @@ double KTPartonSampler::weight(double x, double mx2) const {
 ParametersDescription CollinearPartonSampler::defaultFluxParameters(BeamCategory category,
                                                                     const Beam& beam,
                                                                     const Kinematics& kin) const {
-  auto epa_flux = [](const ParametersList& form_factors) {
-    return CollinearFluxFactory::get().describeParameters("EPAFlux", ParametersList().set("formFactors", form_factors));
+  auto epa_flux = [](const ParametersList& form_factors, int pdg_id = PDG::proton) {
+    return CollinearFluxFactory::get().describeParameters(
+        "EPAFlux", ParametersList().set("formFactors", form_factors).set<int>("pdgId", pdg_id));
   };
   switch (category) {
-    case BeamCategory::elasticPointLike:
-      return epa_flux(
-          ParametersList().setName("PointLikeFermion").set<pdgid_t>("pdgId", std::abs(beam.integerPdgId())));
+    case BeamCategory::elasticPointLike: {
+      // the beam particle mass, hence the minimal photon virtuality, is steered through the flux PDG id
+      const auto lepton_id = static_cast<int>(std::abs(beam.integerPdgId()));
+      return epa_flux(ParametersList().setName("PointLikeFermion").set<int>("pdgId", lepton_id), lepton_id);
+    }
     case BeamCategory::elasticHadron:
       return epa_flux(beam.formFactors());
     case BeamCategory::inelasticHadron:
