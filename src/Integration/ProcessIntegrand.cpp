@@ -122,6 +122,12 @@ double ProcessIntegrand::eval(const std::vector<double>& x) {
   process_->setKinematics();           // fill in the process' Event object
   auto* event = process_->eventPtr();  // prepare the event content
 
+  // apply the central system cuts on the particles produced by the process, i.e. before any event modification algorithm,
+  // as these may append decay/fragmentation products to the central system
+  const auto& kinematics = process_->kinematics();
+  if (!kinematics.cuts().central.contain((*event)(Particle::Role::CentralSystem)))
+    return 0.;
+
   // apply the gap survival factor on the event as built by the process (before any modification algorithm)
   if (const auto* survival_factor = process_->survivalFactor(); survival_factor) {
     const auto survival = (*survival_factor)(*event);
@@ -155,13 +161,9 @@ double ProcessIntegrand::eval(const std::vector<double>& x) {
       weight *= branching_ratio;  // branching fraction for all decays
     }
   }
-  const auto& kinematics = process_->kinematics();
-  if (!kinematics.cuts().central.contain((*event)(Particle::Role::CentralSystem)))
-    // apply cuts on final state system (after event modification algorithms)
-    // (polish your cuts, as this might be very time-consuming...)
-    return 0.;
   for (const auto& part : (*event)(Particle::Role::CentralSystem))
-    // retrieve all cuts associated to this final state particle in the central system
+    // apply all particle type-specific cuts, including on decay products (after event modification algorithms)
+    // (polish your cuts, as this might be very time-consuming...)
     if (kinematics.cuts().central_particles.count(part.pdgId()) > 0 &&
         !kinematics.cuts().central_particles.at(part.pdgId()).contain({part}))
       return 0.;

@@ -1,0 +1,59 @@
+name: Website
+
+# On every published release (pre-releases included): regenerate the website, https://cepgen.hepforge.org, by running
+# the "Documentation" workflow of the cepgen/website repository.
+# Also runnable by hand ("Run workflow"), e.g. to retry or to test the token.
+#
+# Requires the secret WEBSITE_TOKEN: a fine-grained token limited to cepgen/website, with "Actions: read and write"
+# (the default token of this workflow cannot start a workflow in another repository).
+#
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  actions: read # to follow the "Build" workflow
+
+jobs:
+  trigger:
+    name: Regenerate the website
+    if: ${{ github.repository == 'cepgen/cepgen' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - name: Check the token
+        env:
+          WEBSITE_TOKEN: ${{ secrets.WEBSITE_TOKEN }}
+        run: |
+          test -n "$WEBSITE_TOKEN" || { echo "::error::secret WEBSITE_TOKEN is not set"; exit 1; }
+
+      # The website is generated from the artifacts of the latest successful build of the main branch, and a release is
+      # often published while its commit is still being built. If this build failed or does not exist, the website is
+      # regenerated nevertheless (its changelog lists the releases), with the previous successful build.
+      - name: Wait for the build of the released commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          missing=0
+          for _ in $(seq 120); do
+            state=$(gh run list --workflow build.yml --branch main --event push --commit "$GITHUB_SHA" --limit 1 \
+              --json status,conclusion --jq 'if length == 0 then "missing" else .[0].status + " " + .[0].conclusion end') \
+              || state="unknown"  # e.g. transient API error
+            echo "$(date -u +%H:%M:%S) build of $GITHUB_SHA: $state"
+            case "$state" in
+              "completed success") exit 0 ;;
+              completed*) echo "::warning::the build of $GITHUB_SHA did not succeed, using the previous one"; exit 0 ;;
+              missing)
+                missing=$((missing + 1))
+                [ "$missing" -lt 5 ] || { echo "::warning::no build of $GITHUB_SHA on main, using the latest one"; exit 0; } ;;
+            esac
+            sleep 60
+          done
+          echo "::warning::the build of $GITHUB_SHA is still not completed, using the previous one"
+
+      - name: Run the website workflow
+        env:
+          GH_TOKEN: ${{ secrets.WEBSITE_TOKEN }}
+        run: gh workflow run doc.yml --repo cepgen/website --ref main

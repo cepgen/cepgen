@@ -41,5 +41,14 @@ vec_lim = [(0., 1.), (1., 2.)]
   const vector<cepgen::Limits> vec_lim = {{0., 1.}, {1., 2.}};
   CG_TEST_EQUAL(parsed_params.get<vector<cepgen::Limits> >("vec_lim"), vec_lim, "vector of limits");
 
+  {  // a second card shall not inherit from the attributes defined in the first one
+    auto other_card = cepgen::CardsHandlerFactory::get().build(".py");
+    other_card->parseCommands({"other_lim = (1., 2.)"});
+    const auto& other_params = other_card->parameters().get<cepgen::ParametersList>("parsed");
+    const auto other_lim = cepgen::Limits{1., 2.};
+    CG_TEST_EQUAL(other_params.get<cepgen::Limits>("other_lim"), other_lim, "limits from a second card");
+    CG_TEST(!other_params.has<cepgen::Limits>("lim"), "independence of successive cards");
+  }
+
   CG_TEST_SUMMARY;
 }

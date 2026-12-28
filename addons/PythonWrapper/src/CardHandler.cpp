@@ -64,7 +64,7 @@ namespace cepgen::python {
       Environment environment(params_);
       environment.setProgramName(filename);
       try {
-        parseParameters(py::module_::import(filename.data()));
+        parseParameters(py::module_::import("runpy").attr("run_module")(filename));
       } catch (py::error_already_set& error) {
         error.restore();
         throw PY_ERROR << "Failed to import the configuration card '" << filename << "'\n"
@@ -78,7 +78,10 @@ namespace cepgen::python {
       Environment environment(params_);
       environment.setProgramName(name);
       try {
-        parseParameters(defineModule(name, utils::merge(str, "\n")));
+        py::dict attributes;
+        attributes["__name__"] = name;
+        py::module_::import("builtins").attr("exec")(utils::merge(str, "\n"), attributes);
+        parseParameters(attributes);
       } catch (py::error_already_set& error) {
         error.restore();
         throw PY_ERROR << "Failed to parse a configuration string:\n"
@@ -99,12 +102,13 @@ namespace cepgen::python {
     }
 
   private:
-    /// Convert the imported module into a CepGen user-steered configuration parameters object
-    void parseParameters(const py::module_& cfg) const {
-      for (const auto& attr : py::cast<std::vector<std::string> >(cfg.attr("__dir__")())) {
+    /// Convert the attributes defined in a card into a CepGen user-steered configuration parameters object
+    void parseParameters(const py::dict& attributes) const {
+      for (const auto& [key, value] : attributes) {
+        const auto attr = py::cast<std::string>(key);
         if (attr[0] == '_')
           continue;
-        const py::object obj = cfg.attr(attr.data());
+        const auto obj = py::reinterpret_borrow<py::object>(value);
         try {
           if (py::isinstance<py::dict>(obj))
             plist_.set(attr, py::cast<ParametersList>(obj));

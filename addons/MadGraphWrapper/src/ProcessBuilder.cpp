@@ -27,6 +27,7 @@
 #include "CepGen/Utils/AbortHandler.h"
 #include "CepGen/Utils/Math.h"
 #include "CepGen/Utils/RandomGenerator.h"
+#include "CepGen/Utils/String.h"
 #include "CepGenMadGraph/Interface.h"
 #include "CepGenMadGraph/Process.h"
 #include "CepGenMadGraph/ProcessFactory.h"
@@ -83,7 +84,25 @@ namespace cepgen::mg5amc {
         const auto unsteered_pcard = Interface::extractParamCardParameters(utils::readFile(params_card));
         CG_DEBUG("mg5amc:ProcessBuilder") << "Unsteered parameters card:\n" << unsteered_pcard;
         if (const auto mod_params = steer<ParametersList>("modelParameters"); !mod_params.empty()) {
-          const auto steered_pcard = unsteered_pcard.steer(mod_params);
+          ParametersList card_params;
+          for (const auto& block : mod_params.keysOf<ParametersList>()) {
+            // case-insensitive SLHA block names -> match user-steered blocks to the ones defined in card
+            auto card_block = block;
+            bool block_found{false};
+            for (const auto& name : unsteered_pcard.parameters().keysOf<ParametersList>())
+              if (utils::toLower(name) == utils::toLower(block)) {
+                card_block = name;
+                block_found = true;
+                break;
+              }
+            if (!block_found)
+              CG_WARNING("mg5amc:ProcessBuilder")
+                  << "Block '" << block << "' was not found in the parameters card; it may be ignored by the model.";
+            auto block_params = card_params.get<ParametersList>(card_block);
+            block_params += mod_params.get<ParametersList>(block);
+            card_params.set(card_block, block_params);
+          }
+          const auto steered_pcard = unsteered_pcard.steer(card_params);
           CG_DEBUG("mg5amc:ProcessBuilder") << "User-steered parameters:" << mod_params << "\n"
                                             << "Steered parameters card:\n"
                                             << steered_pcard;

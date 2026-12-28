@@ -12,14 +12,19 @@ env:
   BUILD_TYPE: Release  # Release, Debug, RelWithDebInfo, etc
   CEPGEN_PATH: /Package
   CG_CI: True
-  MG5_aMC_VERSION: 3.6.0
+  CI_IMAGE: cepgen-fedora45
+  MG5_aMC_VERSION: 3.6.7  # >= 3.6.1 required for Python >= 3.13 (PEP 667)
 
 jobs:
   build:
     runs-on: ubuntu-latest
     container:
-      image: 'laufor/ci-images:cepgen-fedora40'
+      image: 'laufor/ci-images:cepgen-fedora45'
       options: -v ${{ github.workspace }}:/Package
+    env:
+      CCACHE_DIR: /tmp/ccache
+      CCACHE_MAXSIZE: 1G
+      CCACHE_COMPILERCHECK: content
     steps:
     - uses: actions/checkout@v7
       with:
@@ -35,6 +40,15 @@ jobs:
         tar xvfz mg.tar.gz
         rm -f mg.tar.gz
 
+    - name: 'Install ccache'
+      run: command -v ccache || dnf install -y ccache
+    - name: 'Compiler cache'
+      uses: actions/cache@v6
+      with:
+        path: ${{ env.CCACHE_DIR }}
+        key: ccache-${{ env.CI_IMAGE }}-${{ env.BUILD_TYPE }}-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: ccache-${{ env.CI_IMAGE }}-${{ env.BUILD_TYPE }}-
+
     - name: 'CMake configuration'
       run: |
         git config --global --add safe.directory "$GITHUB_WORKSPACE"
@@ -48,9 +62,11 @@ jobs:
 
     - name: 'Build environment'
       run: |
+        ccache --zero-stats
         cmake --build ${{ env.CEPGEN_PATH }}
         cmake --build ${{ env.CEPGEN_PATH }} -- package
         cmake --build ${{ env.CEPGEN_PATH }} -- install
+        ccache --show-stats
     - name: 'Compress environment'
       run: |
         touch environment.tar.gz
@@ -72,7 +88,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     container:
-      image: 'laufor/ci-images:cepgen-fedora40'
+      image: 'laufor/ci-images:cepgen-fedora45'
       options: -v ${{ github.workspace }}:/Package
     steps:
     - uses: actions/checkout@v7
@@ -93,7 +109,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     container:
-      image: 'laufor/ci-images:cepgen-fedora40'
+      image: 'laufor/ci-images:cepgen-fedora45'
       options: -v ${{ github.workspace }}:/Package
     steps:
     - uses: actions/checkout@v7
@@ -121,7 +137,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     container:
-      image: 'laufor/ci-images:cepgen-fedora40'
+      image: 'laufor/ci-images:cepgen-fedora45'
       options: -v ${{ github.workspace }}:/Package
     steps:
     - uses: actions/checkout@v7
@@ -156,7 +172,7 @@ jobs:
       - benchmark
     runs-on: ubuntu-latest
     container:
-      image: 'laufor/ci-images:cepgen-fedora40'
+      image: 'laufor/ci-images:cepgen-fedora45'
       options: -v ${{ github.workspace }}:/Package
     steps:
     - uses: actions/checkout@v7

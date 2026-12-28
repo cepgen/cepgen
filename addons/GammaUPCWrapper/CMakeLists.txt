@@ -8,7 +8,7 @@ if (MADGRAPH_BIN)
     list(APPEND GAMMAUPC_DIRS ${mg_dir}/Template/Common/Source/PDF/gammaUPC)
 endif ()
 find_path(gammaUPC NAMES ElasticPhotonPhotonFlux.f90 HINTS ${GAMMAUPC_DIRS} PATH_SUFFIXES src)
-if (NOT gammaUPC)
+if (NOT gammaUPC OR NOT CMAKE_Fortran_COMPILER)  # built from its Fortran sources
     return()
 endif ()
 

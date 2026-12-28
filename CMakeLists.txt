@@ -69,7 +69,7 @@ set(CMAKE_INSTALL_RPATH_USE_LINK_PATH FALSE)
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 
 set(CEPGEN_PATH ${PROJECT_SOURCE_DIR})
-set(CEPGEN_CORE_EXT dl)
+set(CEPGEN_CORE_EXT ${CMAKE_DL_LIBS})
 set(CEPGEN_EXTRA_SEARCH_PATHS "" CACHE STRING
   "Additional runtime search paths for libraries and data files (e.g. a package manager's shared prefix)")
 set(CEPGEN_ADDONS_FILE "${CMAKE_CURRENT_BINARY_DIR}/CepGenAddOns.txt")
@@ -82,8 +82,14 @@ include(FindVersion)
 cepgen_find_version(CepGen_VERSION git_branch git_hash)
 include_directories(${PROJECT_SOURCE_DIR})
 
-#----- enable fortran for external libraries linking
-enable_language(Fortran)
+#----- enable fortran (if a compiler is found) for external libraries linking
+include(CheckLanguage)
+check_language(Fortran)
+if(CMAKE_Fortran_COMPILER)
+  enable_language(Fortran)
+else()
+  message(STATUS "No Fortran compiler found. Fortran sources will not be built")
+endif()
 
 #----- build all the intermediate objects
 include(BuildPackage)
