@@ -82,8 +82,14 @@ include(FindVersion)
 cepgen_find_version(CepGen_VERSION git_branch git_hash)
 include_directories(${PROJECT_SOURCE_DIR})
 
-#----- enable fortran for external libraries linking
-enable_language(Fortran)
+#----- enable fortran (if a compiler is found) for external libraries linking
+include(CheckLanguage)
+check_language(Fortran)
+if(CMAKE_Fortran_COMPILER)
+  enable_language(Fortran)
+else()
+  message(STATUS "No Fortran compiler found. Fortran sources will not be built")
+endif()
 
 #----- build all the intermediate objects
 include(BuildPackage)

@@ -242,7 +242,7 @@ macro(cepgen_test_category)
                            OUTPUTS tests
                            PREPEND ${ARG_PREPEND})
     endif()
-    if(ARG_FSOURCES)
+    if(ARG_FSOURCES AND CMAKE_Fortran_COMPILER)
         cepgen_add_sources(SOURCES ${ARG_FSOURCES}
                            LIBRARIES CepGen ${ARG_LIBRARIES}
                            OUTPUTS tests
