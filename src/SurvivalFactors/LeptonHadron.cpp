@@ -75,8 +75,8 @@ namespace cepgen::survival {
 
     void initialise(const Event& event) override {
       const auto is_lepton = [](int pdg) { return pdg == PDG::electron || pdg == PDG::muon || pdg == PDG::tau; };
-      const auto pdg1 = std::abs(event.oneWithRole(Particle::Role::IncomingBeam1).integerPdgId()),
-                 pdg2 = std::abs(event.oneWithRole(Particle::Role::IncomingBeam2).integerPdgId());
+      const auto pdg1 = std::abs(event.oneWithRole(Particle::Role::IncomingBeam1).integerPdgId());
+      const auto pdg2 = std::abs(event.oneWithRole(Particle::Role::IncomingBeam2).integerPdgId());
       if (is_lepton(pdg1) && is_lepton(pdg2)) {
         mode_ = Mode::ee;
         return;
@@ -121,18 +121,20 @@ namespace cepgen::survival {
     /// \f$\int_{b<R} {\rm d}^2b A^2(\xi,b)\f$
     double innerFlux(double xi) const {
       return 2. * M_PI *
-             integrator_->integrate([&](double b) { return b * std::pow(amplitude(xi, b), 2); }, Limits{0., radius_});
+             integrator_->integrate([this, &xi](double b) { return b * std::pow(amplitude(xi, b), 2); },
+                                    Limits{0., radius_});
     }
     /// \f$\int {\rm d}^2b A^2(\xi,b)\f$, in closed form
     double totalFlux(double xi) const {
-      const auto xi2 = xi * xi, y = lambda2_ / (lambda2_ + xi2);
+      const auto xi2 = xi * xi;
+      const auto y = lambda2_ / (lambda2_ + xi2);
       return M_PI * ((4. / y - 3.) * (std::log1p(lambda2_ / xi2) - y * (1. + y * (0.5 + y / 3.))) - y * y * y);
     }
     /// \f$S^2(\xi,q_T)\f$, from the hard sphere applied on the photon field amplitude
     double amplitudeRatio(double xi, double qt) const {
       const auto q2 = qt * qt + xi * xi;
       const auto inner = integrator_->integrate(
-          [&](double b) { return b * gsl_sf_bessel_J1(qt * b) * amplitude(xi, b); }, Limits{0., radius_});
+          [this, &xi, &qt](double b) { return b * gsl_sf_bessel_J1(qt * b) * amplitude(xi, b); }, Limits{0., radius_});
       const auto total = qt / (q2 * std::pow(1. + q2 / lambda2_, 2));
       return std::pow(1. - inner / total, 2);
     }
