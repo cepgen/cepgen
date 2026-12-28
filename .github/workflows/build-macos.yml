@@ -29,6 +29,10 @@ jobs:
     name: macOS
     runs-on: macos-latest  # Apple silicon
     timeout-minutes: 60
+    env:
+      CCACHE_DIR: /tmp/ccache
+      CCACHE_MAXSIZE: 500M
+      CCACHE_COMPILERCHECK: content
     steps:
     - uses: actions/checkout@v7
       with:
@@ -37,7 +41,14 @@ jobs:
     - name: 'Install dependencies'
       env:
         HOMEBREW_NO_INSTALL_CLEANUP: "1"
-      run: brew install boost cmake gcc gsl ninja pybind11 python  # gcc provides gfortran
+      run: brew install boost ccache cmake gcc gsl ninja pybind11 python  # gcc provides gfortran
+
+    - name: 'Compiler cache'
+      uses: actions/cache@v6
+      with:
+        path: ${{ env.CCACHE_DIR }}
+        key: ccache-${{ runner.os }}-${{ runner.arch }}-${{ env.BUILD_TYPE }}-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: ccache-${{ runner.os }}-${{ runner.arch }}-${{ env.BUILD_TYPE }}-
 
     - name: 'CMake configuration'
       run: |
@@ -49,7 +60,10 @@ jobs:
               -DPython_EXECUTABLE="$(brew --prefix)/bin/python3"
 
     - name: 'Build CepGen'
-      run: cmake --build build
+      run: |
+        ccache --zero-stats
+        cmake --build build
+        ccache --show-stats
 
     - name: 'Test CepGen'
       working-directory: build
