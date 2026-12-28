@@ -38,7 +38,8 @@ endif()
 
 #----- build the Python bindings once, for both the pybind11 module and the embedded interpreter
 add_library(CepGenPythonBindings OBJECT src/PythonWrapper.cpp src/Types.cpp)
-set_target_properties(CepGenPythonBindings PROPERTIES POSITION_INDEPENDENT_CODE ON)
+set_target_properties(CepGenPythonBindings PROPERTIES POSITION_INDEPENDENT_CODE ON
+  CXX_VISIBILITY_PRESET default VISIBILITY_INLINES_HIDDEN OFF)
 target_link_libraries(CepGenPythonBindings PRIVATE CepGen pybind11::module)
 target_include_directories(CepGenPythonBindings PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
@@ -46,11 +47,9 @@ target_include_directories(CepGenPythonBindings PRIVATE ${CMAKE_CURRENT_SOURCE_D
 pybind11_add_module(pycepgen NO_EXTRAS $<TARGET_OBJECTS:CepGenPythonBindings>)
 set_target_properties(pycepgen PROPERTIES LINKER_LANGUAGE CXX)
 target_link_libraries(pycepgen PRIVATE CepGen)
-set_target_properties(pycepgen PROPERTIES CXX_VISIBILITY_PRESET default VISIBILITY_INLINES_HIDDEN OFF)
 # the module is not installed along with the core library
 set_target_properties(pycepgen PROPERTIES INSTALL_RPATH
   "${rpath_origin}/${pythondir_to_libdir};${CMAKE_INSTALL_RPATH}")
-target_include_directories(pycepgen PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 install(TARGETS pycepgen DESTINATION "${CEPGEN_INSTALL_PYTHONDIR}" COMPONENT python)
 
 #----- build the object
@@ -108,6 +107,6 @@ if(CMAKE_BUILD_TESTS)
     COMMAND ${Python_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test/pycepgen_module.py)
   set_property(TEST pycepgen_module PROPERTY ENVIRONMENT
     "CEPGEN_PATH=${PROJECT_SOURCE_DIR};PYTHONPATH=$<TARGET_FILE_DIR:pycepgen>")
-  # tests running a full generator: add-ons libraries, CepGenAddOns.txt, and the pycepgen module live there
+  # tests running a full generator: add-ons libraries and CepGenAddOns.txt live there
   set_tests_properties(python_output python_process PROPERTIES WORKING_DIRECTORY ${PROJECT_BINARY_DIR})
 endif()
