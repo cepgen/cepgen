@@ -34,6 +34,8 @@ using namespace cepgen::python;
 
 namespace py = pybind11;
 
+extern "C" PyObject* PyInit_pycepgen();  // defined in PythonWrapper.cpp
+
 namespace {
   /// Attribute of the 'sys' module counting the environments, only set if the interpreter was started by CepGen
   constexpr auto NUM_ENVIRONMENTS = "_cepgen_num_environments";
@@ -56,6 +58,8 @@ Environment::Environment(const ParametersList& params) : SteeredObject(params) {
   std::optional<py::gil_scoped_acquire> gil;  // already held by this thread if it starts the interpreter
   if (!start_interpreter)
     gil.emplace();
+  else  // expose the bindings built in this library, to never pick another version of the module
+    PyImport_AppendInittab("pycepgen", PyInit_pycepgen);
 #if PY_VERSION_HEX >= 0x03080000
   PyConfig_InitPythonConfig(&config_);
   config_.parser_debug = steer<int>("debug");
