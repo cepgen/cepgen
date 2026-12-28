@@ -36,8 +36,15 @@ else()
   set(rpath_origin "$ORIGIN")
 endif()
 
+#----- build the Python bindings once, for both the pybind11 module and the embedded interpreter
+add_library(CepGenPythonBindings OBJECT src/PythonWrapper.cpp src/Types.cpp)
+set_target_properties(CepGenPythonBindings PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_link_libraries(CepGenPythonBindings PRIVATE CepGen pybind11::module)
+target_include_directories(CepGenPythonBindings PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+
 #----- build the pybind11 Python binding module
-pybind11_add_module(pycepgen NO_EXTRAS src/PythonWrapper.cpp src/Types.cpp)
+pybind11_add_module(pycepgen NO_EXTRAS $<TARGET_OBJECTS:CepGenPythonBindings>)
+set_target_properties(pycepgen PROPERTIES LINKER_LANGUAGE CXX)
 target_link_libraries(pycepgen PRIVATE CepGen)
 set_target_properties(pycepgen PROPERTIES CXX_VISIBILITY_PRESET default VISIBILITY_INLINES_HIDDEN OFF)
 # the module is not installed along with the core library
@@ -57,14 +64,12 @@ cepgen_build(CepGenPython
             src/FactorisedProcess.cpp
             src/Functional.cpp
             src/Integrator.cpp
-            src/Types.cpp
             src/Utils.cpp
     TESTS ${tests}
     LIBRARIES ${Python_LIBRARIES}
     INCLUDES ${CMAKE_CURRENT_SOURCE_DIR} ${Python_INCLUDE_DIRS} ${pybind11_INCLUDE_DIRS}
     COMPONENT python)
-target_compile_definitions(CepGenPython PRIVATE CEPGEN_INSTALL_PYTHONDIR="${CEPGEN_INSTALL_PYTHONDIR}"
-                                                CEPGEN_INSTALL_FULL_PYTHONDIR="${full_pythondir}")
+target_sources(CepGenPython PRIVATE $<TARGET_OBJECTS:CepGenPythonBindings>)
 install(DIRECTORY CepGenPython
     DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
     COMPONENT python)
