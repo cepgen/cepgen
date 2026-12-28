@@ -41,7 +41,8 @@ namespace cepgen::survival {
   ///  A = int dk k^2 F(k^2+xi^2) J_1(bk)/(k^2+xi^2).
   /// \note Standard dipole F(q^2) = (1+q^2/Lambda^2)^-2 -> A known in closed form:
   ///   A = xi K_1(xi b) - mu K_1(mu b) - (Lambda^2 b/2) K_0(mu b),  mu^2 = Lambda^2 + xi^2,
-  /// Parseval's theorem -> total = int d^2b N = 2 pi int dk k^3 F^2(k^2+xi^2)/(k^2+xi^2)^2.
+  /// Parseval's theorem -> total = int d^2b N = 2 pi int dk k^3 F^2(k^2+xi^2)/(k^2+xi^2)^2, also known in closed form:
+  ///   total = pi [(4/y - 3) (log(1 + Lambda^2/xi^2) - y - y^2/2 - y^3/3) - y^3],  y = Lambda^2/mu^2.
   /// \note If steered, q_T dependence -> hard sphere applied on the photon field amplitude instead of its flux:
   ///   At(xi,q_T) = q_T F(q_T^2+xi^2)/(q_T^2+xi^2) = int db b J_1(q_T b) A(xi,b),
   ///   S^2(xi,q_T) = [1 - int_{b<R} db b J_1(q_T b) A(xi,b) / At(xi,q_T)]^2.
@@ -62,7 +63,7 @@ namespace cepgen::survival {
       auto desc = SurvivalFactor::description();
       desc.setDescription("Lepton-proton hard-sphere photon flux survival factor");
       desc.add("integrator", IntegratorFactory::get().describeParameters("gsl", ParametersList().set<int>("nodes", 48)))
-          .setDescription("one-dimensional integrator for the photon flux integrals");
+          .setDescription("one-dimensional integrator for the inner (b < R) photon flux");
       desc.add("ktDependent", false)
           .setDescription("dependence on the hadron photon transverse momentum (outgoing hadron pT)?");
       desc.add("radius", HeavyIon::proton().radius()).setDescription("proton hard-sphere radius, in m");
