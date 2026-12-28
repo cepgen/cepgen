@@ -122,28 +122,18 @@ namespace cepgen::survival {
       return 2. * M_PI *
              integrator_->integrate([&](double b) { return b * std::pow(amplitude(xi, b), 2); }, Limits{0., radius_});
     }
+    /// \f$\int {\rm d}^2b A^2(\xi,b)\f$, in closed form
+    double totalFlux(double xi) const {
+      const auto xi2 = xi * xi, y = lambda2_ / (lambda2_ + xi2);
+      return M_PI * ((4. / y - 3.) * (std::log1p(lambda2_ / xi2) - y * (1. + y * (0.5 + y / 3.))) - y * y * y);
+    }
     /// \f$S^2(\xi,q_T)\f$, from the hard sphere applied on the photon field amplitude
     double amplitudeRatio(double xi, double qt) const {
-      const auto mu = std::sqrt(lambda2_ + xi * xi), q2 = qt * qt + xi * xi;
+      const auto q2 = qt * qt + xi * xi;
       const auto inner = integrator_->integrate(
-          [&](double b) {
-            const auto amp = xi * gsl_sf_bessel_K1(xi * b) - mu * gsl_sf_bessel_K1(mu * b) -
-                             0.5 * lambda2_ * b * gsl_sf_bessel_K0(mu * b);
-            return b * gsl_sf_bessel_J1(qt * b) * amp;
-          },
-          Limits{0., radius_});
-      const auto amplitude = qt / (q2 * std::pow(1. + q2 / lambda2_, 2));
-      return std::pow(1. - inner / amplitude, 2);
-    }
-    /// \f$\int {\rm d}^2b A^2(xi,b)\f$, integrated in \f$\log{k}\f$
-    double totalFlux(double xi) const {
-      return 2. * M_PI *
-             integrator_->integrate(
-                 [&](double log_k) {
-                   const auto k2 = std::exp(2. * log_k), q2 = k2 + xi * xi, f = 1. / std::pow(1. + q2 / lambda2_, 2);
-                   return k2 * k2 * f * f / (q2 * q2);
-                 },
-                 Limits{std::log(1.e-3 * xi), std::log(1.e3 * std::sqrt(lambda2_))});
+          [&](double b) { return b * gsl_sf_bessel_J1(qt * b) * amplitude(xi, b); }, Limits{0., radius_});
+      const auto total = qt / (q2 * std::pow(1. + q2 / lambda2_, 2));
+      return std::pow(1. - inner / total, 2);
     }
 
     const std::unique_ptr<Integrator> integrator_;                  ///< 1D integrator
