@@ -111,19 +111,18 @@ namespace cepgen::survival {
     }
 
   private:
-    /// \f$\int_{b<R} {\rm d}^2b A^2(xi,b)\f$
-    double innerFlux(double xi) const {
+    /// Photon field amplitude \f$A(\xi,b)\f$ for a dipole form factor
+    double amplitude(double xi, double b) const {
       const auto mu = std::sqrt(lambda2_ + xi * xi);
-      return 2. * M_PI *
-             integrator_->integrate(
-                 [&](double b) {
-                   const auto amp = xi * gsl_sf_bessel_K1(xi * b) - mu * gsl_sf_bessel_K1(mu * b) -
-                                    0.5 * lambda2_ * b * gsl_sf_bessel_K0(mu * b);
-                   return b * amp * amp;
-                 },
-                 Limits{0., radius_});
+      return xi * gsl_sf_bessel_K1(xi * b) - mu * gsl_sf_bessel_K1(mu * b) -
+             0.5 * lambda2_ * b * gsl_sf_bessel_K0(mu * b);
     }
-    /// \f$S^2(xi,q_T)\f$, from the hard sphere applied on the photon field amplitude
+    /// \f$\int_{b<R} {\rm d}^2b A^2(\xi,b)\f$
+    double innerFlux(double xi) const {
+      return 2. * M_PI *
+             integrator_->integrate([&](double b) { return b * std::pow(amplitude(xi, b), 2); }, Limits{0., radius_});
+    }
+    /// \f$S^2(\xi,q_T)\f$, from the hard sphere applied on the photon field amplitude
     double amplitudeRatio(double xi, double qt) const {
       const auto mu = std::sqrt(lambda2_ + xi * xi), q2 = qt * qt + xi * xi;
       const auto inner = integrator_->integrate(
