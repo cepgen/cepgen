@@ -96,12 +96,9 @@ namespace cepgen::survival {
         return 1.;
       if (mode_ == Mode::invalid)
         throw CG_ERROR("LeptonHadron:call") << "Modelling was not yet initialised.";
-      double q_plus = 0., q_minus = 0.;
-      for (const auto& part : event(Particle::Role::CentralSystem)) {
-        q_plus += std::fabs(part.momentum().energy() + part.momentum().pz());
-        q_minus += std::fabs(part.momentum().energy() - part.momentum().pz());
-      }
-      const auto q_hadron = mode_ == Mode::he ? q_plus : q_minus;  // light cone momentum of the hadron photon
+      const auto& central_system = event.oneWithRole(Particle::Role::Intermediate).momentum();
+      // light cone momentum of the hadron photon
+      const auto q_hadron = central_system.energy() + (mode_ == Mode::he ? +1. : -1.) * central_system.pz();
       if (q_hadron <= 0.)
         return 0.;
       const auto xi = q_hadron * hadron_mass_ / hadron_light_cone_;  // omega/gamma = x * M
