@@ -229,6 +229,12 @@ namespace cepgen::strfun {
 
   void KulaginBarinov::eval() {
     const double w2 = utils::mX2(args_.xbj, args_.q2, mp2_), w = std::sqrt(w2);
+    const double dw2 = w2 - mx_min_ * mx_min_;  // distance to the pion production threshold
+    if (dw2 <= 0.) {
+      setFL(0.);
+      setF2(0.);
+      return;
+    }
     double fl{0.}, f2{0.};
     {  //--- resonances region
       const auto kin = Resonance::KinematicsBlock(w2, args_.q2, mp2_, mpi2_, meta2_);
@@ -305,8 +311,8 @@ namespace cepgen::strfun {
           fl_dis = fl_der;
           ft_dis = ft_der;
         }
-        const double bl = 1. - std::exp(-dis_params_.bg1l * std::pow(w2 - mx_min_, dis_params_.bg2l)),
-                     bt = 1. - std::exp(-dis_params_.bg1t * std::pow(w2 - mx_min_, dis_params_.bg2t));
+        const double bl = 1. - std::exp(-dis_params_.bg1l * std::pow(dw2, dis_params_.bg2l)),
+                     bt = 1. - std::exp(-dis_params_.bg1t * std::pow(dw2, dis_params_.bg2t));
         fl_dis *= bl;
         ft_dis *= bt;
         f2_dis = (fl_dis + ft_dis) / gamma2(args_.xbj, args_.q2);
