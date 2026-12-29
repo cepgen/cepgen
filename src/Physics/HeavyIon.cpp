@@ -1,6 +1,6 @@
 /*
  *  CepGen: a central exclusive processes event generator
- *  Copyright (C) 2018-2025  Laurent Forthomme
+ *  Copyright (C) 2018-2026  Laurent Forthomme
  *
  *  This program is free software: you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -16,7 +16,8 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include <math.h>
+#include <cmath>
+#include <cstdlib>
 
 #include "CepGen/Core/Exception.h"
 #include "CepGen/Physics/HeavyIon.h"
@@ -37,7 +38,7 @@ HeavyIon HeavyIon::fromPdgId(pdgid_t pdg) {
     return neutron();
   if (pdg == PDG::proton)
     return proton();
-  if (pdg / 10'000'000 != 0)
+  if (isHI(static_cast<spdgid_t>(pdg)))
     return HeavyIon(pdg % 1000, static_cast<Element>((pdg / 1000) % 1000));
   CG_WARNING("HeavyIon") << "Failed to parse heavy ion from PDG id=" << pdg << ".";
   return HeavyIon(0, Element::invalid);
@@ -52,10 +53,12 @@ HeavyIon::operator pdgid_t() const {
   return static_cast<pdgid_t>(10'000'000) + 1000 * static_cast<unsigned short>(Z) + A;
 }
 
-bool HeavyIon::isHI(const spdgid_t& pdg_id) { return pdg_id / 10'000'000 != 0; }
+bool HeavyIon::isHI(const spdgid_t& pdg_id) {
+  return std::abs(pdg_id) / 10'000'000 == 1;  // 10ZZZAAA only
+}
 
 bool HeavyIon::isHI(const ParticleProperties& prop) {
-  return isHI(prop.pdgid);  //FIXME can refine a bit
+  return isHI(prop.pdgid);  //TODO refine a bit
 }
 
 double HeavyIon::massP() const {
