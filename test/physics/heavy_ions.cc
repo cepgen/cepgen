@@ -45,6 +45,7 @@ int main() {
     const auto pb_id = static_cast<cepgen::spdgid_t>((cepgen::pdgid_t)cepgen::HeavyIon::Pb());
     CG_TEST_EQUAL(cepgen::HeavyIon::isHI(pb_id), true, "lead is a heavy ion");
     CG_TEST_EQUAL(cepgen::HeavyIon::isHI(-pb_id), true, "anti-lead is a heavy ion");
+    CG_TEST_EQUAL(cepgen::HeavyIon::isHI(cepgen::spdgid_t{99033001}), false, "true muonium is not a heavy ion");
   }
   CG_TEST_SUMMARY;
 }
