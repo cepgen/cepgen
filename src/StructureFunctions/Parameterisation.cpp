@@ -60,9 +60,10 @@ Parameterisation& Parameterisation::clear() {
 double Parameterisation::F2(double xbj, double q2) { return operator()(xbj, q2).vals_.f2; }
 
 double Parameterisation::FL(double xbj, double q2) {
-  if (!fl_computed_)
+  operator()(xbj, q2);  // F2 has to be evaluated at this point before FL can be derived from it
+  if (!fl_computed_ && args_ == Arguments{xbj, q2})
     computeFL(xbj, q2);
-  return operator()(xbj, q2).vals_.fl;
+  return vals_.fl;
 }
 
 double Parameterisation::FT(double xbj, double q2) { return utils::tau(xbj, q2, mp2_) * F2(xbj, q2) - FL(xbj, q2); }
