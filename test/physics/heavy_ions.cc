@@ -1,6 +1,6 @@
 /*
  *  CepGen: a central exclusive processes event generator
- *  Copyright (C) 2022  Laurent Forthomme
+ *  Copyright (C) 2022-2026  Laurent Forthomme
  *
  *  This program is free software: you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -40,6 +40,11 @@ int main() {
     const auto hi = cepgen::HeavyIon::Pb();
     CG_TEST_EQUAL(hi.massP(), (int)hi.Z * mp, "proton masses in lead ion");
     CG_TEST_EQUAL(hi.massN(), (hi.A - (int)hi.Z) * mn, "neutron masses in lead ion");
+  }
+  {
+    const auto pb_id = static_cast<cepgen::spdgid_t>((cepgen::pdgid_t)cepgen::HeavyIon::Pb());
+    CG_TEST_EQUAL(cepgen::HeavyIon::isHI(pb_id), true, "lead is a heavy ion");
+    CG_TEST_EQUAL(cepgen::HeavyIon::isHI(-pb_id), true, "anti-lead is a heavy ion");
   }
   CG_TEST_SUMMARY;
 }
