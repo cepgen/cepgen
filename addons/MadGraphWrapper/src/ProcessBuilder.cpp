@@ -16,6 +16,7 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <cmath>
 #include <fstream>
 
 #include "CepGen/Core/Exception.h"
@@ -125,13 +126,16 @@ namespace cepgen::mg5amc {
       CG_DEBUG_LOOP("mg5amc:ProcessBuilder:eval")
           << "Particles content:\n"
           << "incoming: " << q1() << " (m=" << q1().mass() << "), " << q2() << " (m=" << q2().mass() << ")\n"
-          << "outgoing: " << pc(0) << " (m=" << pc(0).mass() << "), " << pc(1) << " (m=" << pc(1).mass() << ").";
-      mg5_proc_->setMomentum(0, q1());   // first incoming parton
-      mg5_proc_->setMomentum(1, q2());   // second incoming parton
-      mg5_proc_->setMomentum(2, pc(0));  // first outgoing central particle
-      mg5_proc_->setMomentum(3, pc(1));  // second outgoing central particle
-      if (const auto weight = mg5_proc_->eval(); utils::positive(weight))
+          << "outgoing: " << event()(Particle::Role::CentralSystem) << ".";
+      mg5_proc_->setMomentum(0, q1());  // first incoming parton
+      mg5_proc_->setMomentum(1, q2());  // second incoming parton
+      for (size_t i = 0; i < central().size(); ++i)
+        mg5_proc_->setMomentum(2 + i, pc(i));  // outgoing central particles
+      if (const auto weight = mg5_proc_->eval(); utils::positive(weight)) {
+        if (central().size() == 1)  // 2-to-1 process: pi |M|^2 / s-hat (see the 2-to-1 central phase space mapper)
+          return weight * M_PI / shat();
         return weight * std::pow(shat(), -2);
+      }
       return 0.;
     }
 
