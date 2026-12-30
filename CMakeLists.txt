@@ -48,7 +48,7 @@ endif()
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_C_STANDARD 11)
-set(CMAKE_CXX_FLAGS_DEBUG "-pg")  # for gprof
+set(CMAKE_CXX_FLAGS_DEBUG "-g -pg")  # -pg for gprof
 set(CMAKE_CXX_FLAGS_RELEASE "-Wall -Wextra -O2")
 set(CMAKE_C_FLAGS_RELEASE "-O2")
 set(ROOT_CXX_STANDARD 17)
