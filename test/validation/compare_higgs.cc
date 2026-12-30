@@ -32,6 +32,7 @@
 #include "CepGen/Utils/Message.h"
 #include "CepGen/Utils/String.h"
 #include "Comparator.h"
+#include "InitialStates.h"
 
 // GENERAL REMARKS:
 //  - mg5_aMC averages over the photon helicities, hence is to be compared to the unpolarised matrix element of pptos
@@ -42,7 +43,14 @@
 //    other mg5_aMC model, it has to be set by hand for the cross sections to be comparable.
 //  - If "heft" cannot be downloaded by mg5_aMC, the same vertices are shipped with it in its "hgg_plugin": run once
 //   "import model sm", "add model hgg_plugin" in mg5_aMC, and use --mg5-model sm__hgg_plugin.
-//  - For a pseudoscalar, use --cp-odd, and a mg5_aMC model with a pseudoscalar-photon-photon vertex.
+//  - The default is pp at --sqrts. Any other initial state of InitialStates.h (pp, pPb, PbPb, ep) can be selected with
+//    --initial-state, for elastic (coherent) emissions only. No survival factor is applied, in particular the hadronic
+//    overlap of the two ions is not removed for PbPb.
+//  - For a pseudoscalar, use --cp-odd, and a mg5_aMC model with a pseudoscalar-photon-photon vertex ("heft" only couples
+//    its pseudoscalar to gluons). For a coupling g normalised as L = -g/4 S F Fdual, its value can be steered from the
+//    partial width with --mg5-coupling, e.g. --pdgid 9000006 --mg5-process "a a > h1" --mg5-coupling pseudo/1.
+//  - The helicity-averaged |M|^2 is the same for a scalar and a pseudoscalar: the comparison with mg5_aMC alone does not
+//    probe the CP properties, unlike the kT-polarised matrix element (cos^2 vs. sin^2 of the photons azimuth).
 
 using namespace std;
 using namespace std::string_literals;
@@ -66,7 +74,7 @@ int main(int argc, char* argv[]) {
   int num_gen, num_threads, mode, pdg_id;
   double mass, partial_width, sqrt_s, qt_max;
   vector<string> processes;
-  string filename, plotter, mg5_process, mg5_model;
+  string filename, plotter, mg5_process, mg5_model, mg5_coupling, initial_state, flux;
   bool coll_factor, cp_odd, ratio_plot;
   cepgen::ArgumentsParser(argc, argv)
       .addOptionalArgument("coll,c", "use collinear factorisation?", &coll_factor, false)
@@ -84,14 +92,52 @@ int main(int argc, char* argv[]) {
                            &partial_width,
                            -1.)
       .addOptionalArgument("cp-odd", "pseudoscalar resonance? (pptos only)", &cp_odd, false)
+      .addOptionalArgument(
+          "initial-state,i", "initial state (any of: pp, pPb, PbPb, ep; empty: pp at --sqrts)", &initial_state, "")
+      .addOptionalArgument("flux,F",
+                           "kT-factorised flux modelling family for --initial-state (default, elastic, budnev, klein)",
+                           &flux,
+                           "default")
       .addOptionalArgument("sqrts,s", "centre of mass energy (in GeV)", &sqrt_s, 14.e3)
       .addOptionalArgument("qtmax", "maximum parton kT (in GeV)", &qt_max, 50.)
       .addOptionalArgument("mg5-model", "mg5_aMC model", &mg5_model, "heft")
       .addOptionalArgument("mg5-process", "mg5_aMC process", &mg5_process, "a a > h")
+      .addOptionalArgument("mg5-coupling",
+                           "block/index of the resonance-photon-photon coupling in the mg5_aMC parameters card, to be "
+                           "steered from the partial width (empty: keep the model value)",
+                           &mg5_coupling,
+                           "")
       .addOptionalArgument("plotter,p", "type of plotter to user", &plotter, "root")
       .addOptionalArgument("ratio,r", "draw the ratio plot", &ratio_plot, false)
       .addOptionalArgument("filename,f", "output base filename", &filename, "validation/comparison_higgs_")
       .parse();
+
+  // beams kinematics
+  cepgen::ParametersList kinematics;
+  string beams_label;
+  double pt_max = mode == 1 /*el*/ ? 2. : 50., qt_sublead_max = mode == 1 /*el*/ ? 1. : (mode == 4 /*DD*/ ? 50. : 2.);
+  if (initial_state.empty()) {
+    kinematics.set<vector<int> >("pdgIds", {2212, 2212}).set<double>("sqrtS", sqrt_s).set<int>("mode", mode);
+    beams_label = cepgen::utils::format("%g TeV", sqrt_s * 1.e-3);
+  } else {
+    if (mode != static_cast<int>(cepgen::mode::Kinematics::ElasticElastic))
+      throw CG_FATAL("compare_higgs") << "Only elastic emissions are supported for the '" << initial_state
+                                      << "' initial state.";
+    const auto& state = cepgen::validation::InitialState::get(initial_state);
+    if (coll_factor && (initial_state == "pPb" || initial_state == "PbPb"))
+      CG_WARNING("compare_higgs")
+          << "The default collinear flux for heavy ions is not scaled by Z^2, and is computed for "
+          << "the proton mass: only the ratios between samples are meaningful.";
+    kinematics = state.kinematics(coll_factor ? "default"s : flux);
+    beams_label = state.label;
+    if (initial_state == "PbPb")  // coherent emission: kT < 1/R
+      pt_max = 0.25, qt_sublead_max = 0.1;
+    else if (initial_state == "pPb")
+      qt_sublead_max = 0.1;
+    else if (initial_state == "ep")  // no form factor suppression for the lepton
+      pt_max = qt_max;
+  }
+  kinematics.set<double>("qtmax", qt_max);
 
   if (partial_width < 0.) {
     if (mass > 160.)
@@ -110,17 +156,13 @@ int main(int argc, char* argv[]) {
       book("logxi2", "$log_{10}(\\xi_{2})$", "", cepgen::utils::Hist1D(50, {-5., 0.}));
       vector<string> log_plots;
       if (!coll_factor) {  // photons are collinear to the beams otherwise
-        const auto pt_max = mode == 1 /*el*/ ? 2. : 50.;
         book("pt", "$p_{T}(S)$", "GeV", cepgen::utils::Hist1D(50, {0., pt_max}));
         book("qtlead", "$q_{T}^{lead}(\\gamma)$", "GeV", cepgen::utils::Hist1D(50, {0., pt_max}));
-        book("qtsublead",
-             "$q_{T}^{sublead}(\\gamma)$",
-             "GeV",
-             cepgen::utils::Hist1D(50, {0., mode == 1 /*el*/ ? 1. : (mode == 4 /*DD*/ ? pt_max : 2.)}));
+        book("qtsublead", "$q_{T}^{sublead}(\\gamma)$", "GeV", cepgen::utils::Hist1D(50, {0., qt_sublead_max}));
         book("dphi", "$|\\Delta\\phi(\\gamma,\\gamma)/\\pi|$", "", cepgen::utils::Hist1D(50, {0., 1.}));
         log_plots = {"pt", "qtlead", "qtsublead"};
       }
-      if (mode > 1) {  // SD/DD
+      if (mode >= 3) {  // positive-z beam dissociates
         book("mx", "$M_{X}$", "GeV", cepgen::utils::Hist1D(50, {0., 1000.}));
         log_plots.emplace_back("mx");
       }
@@ -145,20 +187,23 @@ int main(int argc, char* argv[]) {
         fill("qtsublead", min(q1.pt(), q2.pt()));
         fill("dphi", fabs(q1.deltaPhi(q2)) * M_1_PI);
       }
-      if (mode > 1)  // SD/DD
+      if (mode >= 3)  // positive-z beam dissociates
         fill("mx", evt(cepgen::Particle::Role::OutgoingBeam1).at(0).momentum().mass());
     }
     bool coll_factor{false};
     bool ratio_plot{false};
     int mode{0};
+    double pt_max{2.}, qt_sublead_max{1.};
   };
 
   cepgen::Generator gen;
-  {  // use the same resonance mass in the whole CepGen runtime (once the PDG library is loaded)
-    auto resonance = cepgen::PDG::get()(pdg_id);
-    resonance.mass = mass;
-    cepgen::PDG::get().define(resonance);
-  }
+  // use the same resonance properties in the whole CepGen runtime (once the PDG library is loaded)
+  const auto resonance_id = static_cast<cepgen::pdgid_t>(pdg_id);
+  auto resonance = cepgen::PDG::get().has(resonance_id)
+                       ? cepgen::PDG::get()(pdg_id)
+                       : cepgen::ParticleProperties(resonance_id, "S", "S", 0, mass, 0., {}, 0.);
+  resonance.mass = mass;
+  cepgen::PDG::get().define(resonance);
 
   auto comp = comparison_t(
       gen,
@@ -166,14 +211,16 @@ int main(int argc, char* argv[]) {
           .set("topLabel",
                cepgen::validation::Comparator::modeFromId(mode) +
                    cepgen::utils::format(
-                       " $\\gamma\\gamma \\rightarrow S$ (%g TeV), $m_{S}$ = %g GeV, "s, sqrt_s * 1.e-3, mass) +
+                       " $\\gamma\\gamma \\rightarrow S$ (%s), $m_{S}$ = %g GeV, "s, beams_label.data(), mass) +
                    (cp_odd ? "CP-odd, "s : ""s) + (coll_factor ? "coll."s : "$k_{T}$"s))
           .set("numEvents", num_gen)
           .set("numThreads", num_threads)
           .set("pathTemplate", filename)
           .set("plotter", cepgen::ParametersList().setName(plotter).feed(plotter).set("format", "png,pdf"s)));
   comp.coll_factor = coll_factor;
-  comp.mode = static_cast<int>(cepgen::mode::Kinematics::InelasticInelastic);
+  comp.mode = mode;
+  comp.pt_max = pt_max;
+  comp.qt_sublead_max = qt_sublead_max;
   comp.ratio_plot = ratio_plot;
 
   auto& pars = gen.runParameters();
@@ -193,14 +240,17 @@ int main(int argc, char* argv[]) {
       proc += "<process:'"s + mg5_process + "'";
       proc += "<model:'"s + mg5_model + "'";
       proc += "<modelParameters/mass/"s + to_string(pdg_id) + ":" + to_string(mass);  // resonance mass (SLHA)
-    } else
-      proc_params.set<int>("resonance", pdg_id).set<double>("partialWidth", partial_width).set<bool>("cpOdd", cp_odd);
+      if (!mg5_coupling.empty())
+        proc += "<modelParameters/"s + mg5_coupling + ":" +  // Gamma = g^2 m^3 / (64 pi)
+                cepgen::utils::format("%.12e", sqrt(64. * M_PI * partial_width / pow(mass, 3)));
+    } else {
+      proc_params.set<int>("resonance", pdg_id).set<double>("partialWidth", partial_width);
+      if (cp_odd)  // can also be steered through the process name
+        proc_params.set<bool>("cpOdd", true);
+    }
     pars.setProcess(cepgen::ProcessFactory::get().build(proc, proc_params));
-    pars.process().kinematics().setParameters(cepgen::ParametersList()
-                                                  .set<vector<int> >("pdgIds", {2212, 2212})
-                                                  .set<double>("sqrtS", sqrt_s)
-                                                  .set<int>("mode", mode)
-                                                  .set<double>("qtmax", qt_max));
+    cepgen::PDG::get().define(resonance);  // may have been overridden by the mg5_aMC model properties
+    pars.process().kinematics().setParameters(kinematics);
     comp.loop(proc_name);
   }
   return 0;
