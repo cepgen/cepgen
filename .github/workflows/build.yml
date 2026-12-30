@@ -35,9 +35,15 @@ jobs:
       uses: wei/wget@v1
       with:
         args: -O mg.tar.gz https://github.com/mg5amcnlo/mg5amcnlo/archive/refs/tags/v${{ env.MG5_aMC_VERSION }}.tar.gz
+    - name: 'MadGraph HEFT model fetch'  # not shipped with MadGraph, and no wget in the container for its automatic retrieval
+      uses: wei/wget@v1
+      with:
+        args: -O heft.tgz https://madgraph.mi.infn.it/Downloads/models/heft.tgz
     - name: 'MadGraph install'
       run: |
         tar xvfz mg.tar.gz
+        tar xvfz heft.tgz -C mg5amcnlo-${{ env.MG5_aMC_VERSION }}/models --exclude='*.pkl'
+        rm -f heft.tgz
         rm -f mg.tar.gz
 
     - name: 'Install ccache'
