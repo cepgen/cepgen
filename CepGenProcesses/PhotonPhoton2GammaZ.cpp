@@ -22,21 +22,22 @@
 #include "CepGen/Modules/ProcessFactory.h"
 #include "CepGen/Physics/PDG.h"
 #include "CepGen/Utils/RandomGenerator.h"
-#include "PPtoPair.h"
+#include "ColourlessColourless2Pair.h"
 
 using namespace cepgen;
 
 /// \brief Compute the matrix element for a CE \f$\gamma\gamma\rightarrow\gamma Z\f$ process using \f$k_{\rm T}\f$-factorization approach
 /// \note Anomalous \f$\gamma\gamma\gamma Z\f$ (dimension-8) couplings only, as in \cite Baldenegro:2017aqt
-class PPtoGammaZ final : public proc::PPtoPair {
+class PhotonPhoton2GammaZ final : public proc::ColourlessColourless2Pair {
 public:
-  explicit PPtoGammaZ(const ParametersList& params)
-      : PPtoPair(params, PolarisationState{polarisationParameters(params)}, spdgids_t{PDG::photon, PDG::Z}) {}
+  explicit PhotonPhoton2GammaZ(const ParametersList& params)
+      : ColourlessColourless2Pair(
+            params, PolarisationState{polarisationParameters(params)}, spdgids_t{PDG::photon, PDG::Z}) {}
 
-  proc::ProcessPtr clone() const override { return std::make_unique<PPtoGammaZ>(parameters()); }
+  proc::ProcessPtr clone() const override { return std::make_unique<PhotonPhoton2GammaZ>(parameters()); }
 
   static ParametersDescription description() {
-    auto desc = PPtoPair::description();
+    auto desc = ColourlessColourless2Pair::description();
     desc.setDescription("γγ → γZ (anomalous couplings only)");
     desc.add("ktFactorised", true);
     desc.addAs<int, Mode>("method", Mode::helicity)
@@ -61,17 +62,18 @@ private:
   }
   void prepareFactorisedPhaseSpace() override {
     if (method_ != Mode::helicity)
-      throw CG_FATAL("PPtoGammaZ:prepare") << "Only the helicity amplitudes method (2) is available for γγ → γZ.";
-    PPtoPair::prepareFactorisedPhaseSpace();
+      throw CG_FATAL("PhotonPhoton2GammaZ:prepare")
+          << "Only the helicity amplitudes method (2) is available for γγ → γZ.";
+    ColourlessColourless2Pair::prepareFactorisedPhaseSpace();
     if (!amplitudes_->hasAAAZ())
-      throw CG_FATAL("PPtoGammaZ:prepare") << "Invalid EFT extension enabled for γγ → γZ (AAAZ). Model '"
-                                           << amplitudes_->name()
-                                           << "' does not have a registered AAAZ vertex in its specifications.";
-    CG_INFO("PPtoGammaZ:prepare") << "Helicity amplitudes (model: " << amplitudes_->name()
-                                  << ") initialised. Parameters: " << amplitudes_->parameters() << ".";
+      throw CG_FATAL("PhotonPhoton2GammaZ:prepare")
+          << "Invalid EFT extension enabled for γγ → γZ (AAAZ). Model '" << amplitudes_->name()
+          << "' does not have a registered AAAZ vertex in its specifications.";
+    CG_INFO("PhotonPhoton2GammaZ:prepare") << "Helicity amplitudes (model: " << amplitudes_->name()
+                                           << ") initialised. Parameters: " << amplitudes_->parameters() << ".";
   }
   double computeFactorisedMatrixElement() override { return helicityME(); }
   /// \note Amplitudes include the (dimensionful) anomalous couplings: no extra e-m factor, and no identical particles.
   double helicityPrefactor(double, double) const override { return 1.; }
 };
-REGISTER_PROCESS("pptogz", PPtoGammaZ);
+REGISTER_PROCESS("pptogz", PhotonPhoton2GammaZ);
