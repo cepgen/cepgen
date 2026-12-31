@@ -128,6 +128,14 @@ double ProcessIntegrand::eval(const std::vector<double>& x) {
   if (!kinematics.cuts().central.contain((*event)(Particle::Role::CentralSystem)))
     return 0.;
 
+  // apply the cuts on both outgoing beam systems, either elastic or dissociated (before any fragmentation)
+  const auto outgoing_beams_in_cuts = [&kinematics, &event]() {
+    return kinematics.cuts().remnants.contain((*event)(Particle::Role::OutgoingBeam1), event) &&
+           kinematics.cuts().remnants.contain((*event)(Particle::Role::OutgoingBeam2), event);
+  };
+  if (!outgoing_beams_in_cuts())
+    return 0.;
+
   // apply the gap survival factor on the event as built by the process (before any modification algorithm)
   if (const auto* survival_factor = process_->survivalFactor(); survival_factor) {
     const auto survival = (*survival_factor)(*event);
@@ -167,11 +175,8 @@ double ProcessIntegrand::eval(const std::vector<double>& x) {
     if (kinematics.cuts().central_particles.count(part.pdgId()) > 0 &&
         !kinematics.cuts().central_particles.at(part.pdgId()).contain({part}))
       return 0.;
-  if (!kinematics.incomingBeams().positive().elastic() &&
-      !kinematics.cuts().remnants.contain((*event)(Particle::Role::OutgoingBeam1), event))
-    return 0.;
-  if (!kinematics.incomingBeams().negative().elastic() &&
-      !kinematics.cuts().remnants.contain((*event)(Particle::Role::OutgoingBeam2), event))
+  // re-apply the outgoing beams cuts, now that the dissociated systems may have been fragmented
+  if (!outgoing_beams_in_cuts())
     return 0.;
 
   if (storage_) {  // add generation metadata to the event
