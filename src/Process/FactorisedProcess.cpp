@@ -17,6 +17,7 @@
  */
 
 #include <cmath>
+#include <cstdlib>
 
 #include "CepGen/Core/Exception.h"
 #include "CepGen/Event/Event.h"
@@ -279,7 +280,8 @@ void FactorisedProcess::fillKinematics() {
   if (flip) {  // symmetrise the el-in and in-el cases
     std::swap(pX(), pY());
     std::swap(q1(), q2());
-    if (central_particles_.size() == 2)
+    // central momenta are only exchanged for two particles of the same species (identical, or particle/antiparticle)
+    if (central_particles_.size() >= 2 && std::abs(central_particles_.at(0)) == std::abs(central_particles_.at(1)))
       std::swap(pc(0), pc(1));
     for (auto* momentum : {&q1(), &q2(), &pX(), &pY()})
       momentum->mirrorZ();

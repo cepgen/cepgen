@@ -1,6 +1,6 @@
 /*
  *  CepGen: a central exclusive processes event generator
- *  Copyright (C) 2020-2024  Laurent Forthomme
+ *  Copyright (C) 2020-2026  Laurent Forthomme
  *
  *  This program is free software: you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -21,8 +21,14 @@
 
 #include <gsl/gsl_matrix_double.h>
 
+#include <array>
+#include <complex>
 #include <initializer_list>
 #include <memory>
+
+namespace cepgen {
+  class Momentum;
+}  // namespace cepgen
 
 namespace cepgen {
   class Vector;
@@ -165,6 +171,30 @@ namespace cepgen {
 
     friend std::ostream& operator<<(std::ostream&, const Vector&);  ///< Printout of vector components
   };
+
+  template <size_t N>
+  struct ComplexVector final : std::array<std::complex<double>, N> {
+    using std::array<std::complex<double>, N>::array;
+    explicit ComplexVector(const std::initializer_list<std::complex<double> >&);
+
+    ComplexVector<N> conjugate() const;
+  };  ///< contravariant four-vector, metric (+,-,-,-)
+  template <size_t N>
+  struct ComplexTensor final : std::array<ComplexVector<N>, N> {
+    using std::array<ComplexVector<N>, N>::array;
+
+    /// Dual tensor, \f$\tilde f^{\mu\nu}=\frac{1}{2}\epsilon^{\mu\nu\rho\sigma}f_{\rho\sigma}\f$
+    ComplexTensor<N> dual() const;
+    /// Full contraction \f$a^{\mu\nu}b_{\mu\nu}\f$
+    std::complex<double> contract(const ComplexTensor<N>& other) const;
+  };  ///< contravariant antisymmetric tensor
+
+  constexpr std::array<double, 4> kMetric{1., -1., -1., -1.};
+
+  /// Field strength tensor of a boson with momentum k and polarisation e (global phases are dropped)
+  ComplexTensor<4> fieldStrength(const Momentum& k, const ComplexVector<4>& e);
+  /// Circular transverse polarisation vector (0, (-h a - i b)/sqrt(2)) for an orthonormal pair of 3-vectors (a, b), with h = -1 or +1
+  ComplexVector<4> circular(const Momentum& a, const Momentum& b, int h);
 }  // namespace cepgen
 
 #endif
