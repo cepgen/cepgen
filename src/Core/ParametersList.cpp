@@ -16,6 +16,7 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <algorithm>
 #include <cmath>
 #include <iomanip>
 #include <limits>
@@ -620,7 +621,11 @@ bool ParametersList::convert<Limits>(const std::string& key, Limits& value) cons
     return from_vector(it->second);
   if (const auto it = vec_int_values_.find(key); it != vec_int_values_.end())
     return from_vector(it->second);
-  if (const auto it = vec_lim_values_.find(key); it != vec_lim_values_.end() && it->second.size() == 1) {
+  if (const auto it = vec_lim_values_.find(key);
+      it != vec_lim_values_.end() && !it->second.empty() &&
+      std::all_of(it->second.begin(), it->second.end(), [&it](const auto& limits) {
+        return limits == it->second.at(0);
+      })) {  // unique range
     value = it->second.at(0);
     return true;
   }

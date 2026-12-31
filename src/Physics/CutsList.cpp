@@ -16,6 +16,8 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <algorithm>
+
 #include "CepGen/Physics/CutsList.h"
 #include "CepGen/Utils/Message.h"
 #include "CepGen/Utils/String.h"
@@ -83,6 +85,11 @@ namespace cepgen {
         if (limit.valid() && obj.description().has(lim))
           os << sep << obj.description().get(lim).description() << ": " << limit, sep = ";";
       }
+      for (const auto& lim : obj.parameters().template keysOf<std::vector<Limits> >())
+        if (const auto& limits = obj.parameters().template get<std::vector<Limits> >(lim);
+            obj.description().has(lim) &&
+            std::any_of(limits.begin(), limits.end(), [](const auto& range) { return range.valid(); }))
+          os << sep << obj.description().get(lim).description() << ": " << utils::repr(limits, " and "), sep = ";";
     };
     os << "init.system{";
     dump_cuts(cl.initial);

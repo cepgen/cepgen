@@ -18,6 +18,7 @@
 
 #include <cmath>
 
+#include "CepGen/Core/Exception.h"
 #include "CepGen/Event/Event.h"
 #include "CepGen/Physics/Cuts.h"
 #include "CepGen/Utils/Message.h"
@@ -138,6 +139,8 @@ ParametersDescription Initial::description() {
 
 Remnants::Remnants(const ParametersList& params) : SteeredObject(params) {
   (*this).add("mx", &Remnants::mx).add("yj", &Remnants::yj).add("xi", &Remnants::xi);
+  if (xi.size() != 2)  // single range steered at construction
+    setParameters(params);
 }
 
 void Remnants::setParameters(const ParametersList& params) {
@@ -149,6 +152,14 @@ void Remnants::setParameters(const ParametersList& params) {
                                          << "It is now set to " << MX_MIN << " GeV/c^2.";
     mx.min() = MX_MIN;
   }
+  if (xi.empty())  // no selection
+    xi.resize(2);
+  else if (xi.size() == 1)  // symmetric xi cut specified
+    xi.emplace_back(xi.at(0));
+  else if (xi.size() != 2)
+    throw CG_ERROR("Remnants:setParameters")
+        << "Invalid number of fractional momentum loss ranges: expecting one (for both beams), or two "
+        << "(positive-, then negative-z beam). Received " << xi << ".";
 }
 
 bool Remnants::contain(const Particles& parts, const Event* evt) const {
@@ -157,7 +168,8 @@ bool Remnants::contain(const Particles& parts, const Event* evt) const {
       if (const auto& parent = (*evt)(*part.mothers().begin());
           parent.role() == Particle::Role::IncomingBeam1 || parent.role() == Particle::Role::IncomingBeam2) {
         // scattered beam particle, or full dissociated system (whether it is fragmented or not)
-        if (xi.valid() && !xi.contains(1. - part.momentum().pz() / parent.momentum().pz()))
+        if (const auto& xi_range = xi.at(parent.role() == Particle::Role::IncomingBeam1 ? 0 : 1);
+            xi_range.valid() && !xi_range.contains(1. - part.momentum().pz() / parent.momentum().pz()))
           return false;
         continue;  // jet rapidity is only defined for the fragments of a dissociated system
       }
@@ -171,6 +183,6 @@ ParametersDescription Remnants::description() {
   auto desc = ParametersDescription();
   desc.add("mx", Limits{MX_MIN, 1.e3}).setDescription("Diffractive mass (GeV/c^2)");
   desc.add("yj", Limits{}).setDescription("Diffractive jet rapidity");
-  desc.add("xi", Limits{}).setDescription("Longit.fract.mom. loss ('xi') of both outgoing beams"s);
+  desc.add("xi", std::vector<Limits>(2)).setDescription("Longit.mom. loss(es) ('xi')"s);
   return desc;
 }

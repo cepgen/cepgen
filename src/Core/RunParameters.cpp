@@ -16,6 +16,7 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <algorithm>
 #include <iomanip>
 
 #include "CepGen/Core/Exception.h"
@@ -259,7 +260,8 @@ namespace cepgen {
           os << std::setw(wt) << obj.description().get(limits).description() << limit << "\n";
       for (const auto& limits_vector : obj.parameters().template keysOf<std::vector<Limits> >())
         if (const auto& limit = obj.parameters().template get<std::vector<Limits> >(limits_vector);
-            obj.description().has(limits_vector))
+            obj.description().has(limits_vector) &&
+            std::any_of(limit.begin(), limit.end(), [](const auto& range) { return range.valid(); }))
           os << std::setw(wt) << obj.description().get(limits_vector).description() << utils::repr(limit, " and ")
              << "\n";
     };

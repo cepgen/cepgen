@@ -16,6 +16,7 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <algorithm>
 #include <iomanip>
 #include <sstream>
 
@@ -58,6 +59,11 @@ std::string EventExporter::banner(const std::string& prep) const {
         if (limit.valid() && obj.description().has(lim))
           os << prep << " " << obj.description().get(lim).description() << ": " << limit << "\n";
       }
+      for (const auto& lim : obj.parameters().template keysOf<std::vector<Limits> >())
+        if (const auto& limits = obj.parameters().template get<std::vector<Limits> >(lim);
+            obj.description().has(lim) &&
+            std::any_of(limits.begin(), limits.end(), [](const auto& range) { return range.valid(); }))
+          os << prep << " " << obj.description().get(lim).description() << ": " << utils::repr(limits, " and ") << "\n";
     };
     os << prep << std::left << std::setw(len) << std::setfill('*') << "*** Incoming state "
        << "\n";
@@ -65,11 +71,9 @@ std::string EventExporter::banner(const std::string& prep) const {
     os << prep << std::setw(len) << std::setfill('*') << "*** Central system "
        << "\n";
     dump_cuts(cuts.central);
-    if (runParameters().kinematics().incomingBeams().mode() != mode::Kinematics::ElasticElastic) {
-      os << prep << std::setw(len) << std::setfill('*') << "*** Remnants states "
-         << "\n";
-      dump_cuts(cuts.remnants);
-    }
+    os << prep << std::setw(len) << std::setfill('*') << "*** Outgoing beams/remnants "
+       << "\n";
+    dump_cuts(cuts.remnants);
   }
   os << prep << std::string(kBannerLength + version::tag.size(), '*');
   return os.str();

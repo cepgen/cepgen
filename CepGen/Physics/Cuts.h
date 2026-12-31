@@ -74,9 +74,9 @@ namespace cepgen::cuts {
 
     void setParameters(const ParametersList&) override;
 
-    Limits mx;  ///< diffractive mass
-    Limits yj;  ///< diffractive jet rapidity
-    Limits xi;  ///< longitudinal momentum fraction
+    Limits mx;               ///< diffractive mass
+    Limits yj;               ///< diffractive jet rapidity
+    std::vector<Limits> xi;  ///< fractional longitudinal momentum loss of the positive-, and negative-z beams
 
     static constexpr double MX_MIN = 1.07;  ///< Minimal diffractive mass for dissociative proton treatment
   };
