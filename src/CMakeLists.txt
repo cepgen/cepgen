@@ -24,7 +24,7 @@ endif()
 
 set(EXECUTABLE_OUTPUT_PATH "${PROJECT_BINARY_DIR}/bin")
 
-#----- check the external dependencies for SFs/alphaS
+#----- check the external dependencies for SFs
 
 file(GLOB GRV_SRC ${PROJECT_SOURCE_DIR}/External/grv_*.f)
 if(GRV_SRC AND CMAKE_Fortran_COMPILER)
@@ -34,15 +34,6 @@ else()
   message(STATUS "GRV PDFset or Fortran compiler not found. Will not build Szczurek-Uleshchenko SFs")
   file(GLOB su_sf StructureFunctions/SzczurekUleshchenko.cpp)
   list(REMOVE_ITEM phys_sources ${su_sf})
-endif()
-
-file(GLOB ALPHAS_SRC ${PROJECT_SOURCE_DIR}/External/alphaS.f)
-if(ALPHAS_SRC AND CMAKE_Fortran_COMPILER)
-  message(STATUS "alphaS evolution algorithm found in ${ALPHAS_SRC}")
-  list(APPEND phys_sources ${ALPHAS_SRC})
-else()
-  file(GLOB pegasus_alphas Physics/AlphaSPEGASUS.cpp)
-  list(REMOVE_ITEM phys_sources ${pegasus_alphas})
 endif()
 
 #----- build the objects

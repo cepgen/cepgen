@@ -7,7 +7,7 @@ Files: *
 Copyright: 2014-2026 Laurent Forthomme <laurent.forthomme@cern.ch>
 License: GPL-3+
 
-# TODO: External/ ships third-party Fortran code and data tables (alphaS.f, grv_lo.f, the MSTW and
+# TODO: External/ ships third-party Fortran code and data tables (grv_lo.f, the MSTW and
 # a08tmc grids, mass_width_*.txt). Check their upstream licences and add Files: stanzas here
 # before uploading anywhere other than a personal PPA.
 
