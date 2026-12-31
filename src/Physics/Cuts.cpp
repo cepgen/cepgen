@@ -153,11 +153,15 @@ void Remnants::setParameters(const ParametersList& params) {
 
 bool Remnants::contain(const Particles& parts, const Event* evt) const {
   for (const auto& part : parts) {
-    if (part.status() != Particle::Status::FinalState)
-      continue;
-    if (evt && xi.valid() && !xi.contains(1. - part.momentum().pz() / (*evt)(*part.mothers().begin()).momentum().pz()))
-      return false;
-    if (!yj.contains(std::fabs(part.momentum().rapidity())))
+    if (evt && !part.mothers().empty())
+      if (const auto& parent = (*evt)(*part.mothers().begin());
+          parent.role() == Particle::Role::IncomingBeam1 || parent.role() == Particle::Role::IncomingBeam2) {
+        // scattered beam particle, or full dissociated system (whether it is fragmented or not)
+        if (xi.valid() && !xi.contains(1. - part.momentum().pz() / parent.momentum().pz()))
+          return false;
+        continue;  // jet rapidity is only defined for the fragments of a dissociated system
+      }
+    if (part.status() == Particle::Status::FinalState && !yj.contains(std::fabs(part.momentum().rapidity())))
       return false;
   }
   return true;
@@ -167,6 +171,6 @@ ParametersDescription Remnants::description() {
   auto desc = ParametersDescription();
   desc.add("mx", Limits{MX_MIN, 1.e3}).setDescription("Diffractive mass (GeV/c^2)");
   desc.add("yj", Limits{}).setDescription("Diffractive jet rapidity");
-  desc.add("xi", Limits{}).setDescription("Longit.fract.mom. loss ('xi')"s);
+  desc.add("xi", Limits{}).setDescription("Longit.fract.mom. loss ('xi') of both outgoing beams"s);
   return desc;
 }
