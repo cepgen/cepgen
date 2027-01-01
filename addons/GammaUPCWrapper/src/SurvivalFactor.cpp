@@ -62,7 +62,7 @@ namespace gammaUPC {
       if (!initialised_)
         throw CG_ERROR("gammaUPC:SurvivalFactor:call") << "Modelling was not yet initialised.";
       double q_plus = 0., q_minus = 0.;
-      for (const auto& part : event(Particle::Role::CentralSystem)) {
+      for (const auto& part : event.stableParticlesWithRole(Particle::Role::CentralSystem)) {  // skip decayed resonances
         const auto& mom = part.momentum();
         q_plus += std::fabs(mom.energy() + mom.pz());
         q_minus += std::fabs(mom.energy() - mom.pz());
