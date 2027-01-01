@@ -1,6 +1,6 @@
 /*
  *  CepGen: a central exclusive processes event generator
- *  Copyright (C) 2013-2026  Laurent Forthomme
+ *  Copyright (C) 2013-2027  Laurent Forthomme
  *
  *  This program is free software: you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -124,8 +124,9 @@ double ProcessIntegrand::eval(const std::vector<double>& x) {
 
   // apply the central system cuts on the particles produced by the process, i.e. before any event modification algorithm,
   // as these may append decay/fragmentation products to the central system
+  // (resonances already decayed by the process are skipped, as their decay products are also part of the central system)
   const auto& kinematics = process_->kinematics();
-  if (!kinematics.cuts().central.contain((*event)(Particle::Role::CentralSystem)))
+  if (!kinematics.cuts().central.contain(event->stableParticlesWithRole(Particle::Role::CentralSystem)))
     return 0.;
 
   // apply the cuts on both outgoing beam systems, either elastic or dissociated (before any fragmentation)
