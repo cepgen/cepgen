@@ -1,6 +1,6 @@
 /*
  *  CepGen: a central exclusive processes event generator
- *  Copyright (C) 2024-2025  Laurent Forthomme
+ *  Copyright (C) 2024-2027  Laurent Forthomme
  *
  *  This program is free software: you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -51,6 +51,8 @@ public:
 
   double operator()(double q) const override {
     const auto mun = q * q / lambda_ / lambda_;
+    if (const auto eps = mun - 1.; std::fabs(eps) < 1.e-3)  // poles of the two terms cancel at q = Lambda
+      return prefactor_ * (0.5 + eps * (47. / 300. + eps * (-71. / 600. + eps * 821. / 18000.)));
     return prefactor_ * (1. / std::log(mun) + 125. * (1. + 4. * mun) / (1. - mun) / std::pow(4. + mun, 4));
   }
 
