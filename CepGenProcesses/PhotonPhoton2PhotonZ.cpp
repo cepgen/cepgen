@@ -1,6 +1,6 @@
 /*
  *  CepGen: a central exclusive processes event generator
- *  Copyright (C) 2026  Laurent Forthomme
+ *  Copyright (C) 2026-2027  Laurent Forthomme
  *
  *  This program is free software: you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -28,13 +28,13 @@ using namespace cepgen;
 
 /// \brief Compute the matrix element for a CE \f$\gamma\gamma\rightarrow\gamma Z\f$ process using \f$k_{\rm T}\f$-factorization approach
 /// \note Anomalous \f$\gamma\gamma\gamma Z\f$ (dimension-8) couplings only, as in \cite Baldenegro:2017aqt
-class PhotonPhoton2GammaZ final : public proc::ColourlessColourless2Pair {
+class PhotonPhoton2PhotonZ final : public proc::ColourlessColourless2Pair {
 public:
-  explicit PhotonPhoton2GammaZ(const ParametersList& params)
+  explicit PhotonPhoton2PhotonZ(const ParametersList& params)
       : ColourlessColourless2Pair(
             params, PolarisationState{polarisationParameters(params)}, spdgids_t{PDG::photon, PDG::Z}) {}
 
-  proc::ProcessPtr clone() const override { return std::make_unique<PhotonPhoton2GammaZ>(parameters()); }
+  proc::ProcessPtr clone() const override { return std::make_unique<PhotonPhoton2PhotonZ>(parameters()); }
 
   static ParametersDescription description() {
     auto desc = ColourlessColourless2Pair::description();
@@ -62,18 +62,18 @@ private:
   }
   void prepareFactorisedPhaseSpace() override {
     if (method_ != Mode::helicity)
-      throw CG_FATAL("PhotonPhoton2GammaZ:prepare")
+      throw CG_FATAL("PhotonPhoton2PhotonZ:prepare")
           << "Only the helicity amplitudes method (2) is available for γγ → γZ.";
     ColourlessColourless2Pair::prepareFactorisedPhaseSpace();
     if (!amplitudes_->hasAAAZ())
-      throw CG_FATAL("PhotonPhoton2GammaZ:prepare")
+      throw CG_FATAL("PhotonPhoton2PhotonZ:prepare")
           << "Invalid EFT extension enabled for γγ → γZ (AAAZ). Model '" << amplitudes_->name()
           << "' does not have a registered AAAZ vertex in its specifications.";
-    CG_INFO("PhotonPhoton2GammaZ:prepare") << "Helicity amplitudes (model: " << amplitudes_->name()
-                                           << ") initialised. Parameters: " << amplitudes_->parameters() << ".";
+    CG_INFO("PhotonPhoton2PhotonZ:prepare") << "Helicity amplitudes (model: " << amplitudes_->name()
+                                            << ") initialised. Parameters: " << amplitudes_->parameters() << ".";
   }
   double computeFactorisedMatrixElement() override { return helicityME(); }
   /// \note Amplitudes include the (dimensionful) anomalous couplings: no extra e-m factor, and no identical particles.
   double helicityPrefactor(double, double) const override { return 1.; }
 };
-REGISTER_PROCESS("pptogz", PhotonPhoton2GammaZ);
+REGISTER_PROCESS("pptogz", PhotonPhoton2PhotonZ);

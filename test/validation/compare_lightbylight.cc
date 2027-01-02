@@ -58,9 +58,6 @@ namespace {
   /// Loop content -> FPMC process id
   const map<string, int> kFpmcProcesses = {{"all", 16060}, {"W", 16061}, {"fermions", 16062}};
 
-  /// Electromagnetic coupling in the default parameters card of the "loop_qcd_qed_sm" mg5_aMC model
-  constexpr double MADLOOP_ALPHA = 1. / 137.;
-
   /// kT-integrated version of the kT-factorised fluxes for both beams
   vector<cepgen::ParametersList> integratedFluxes(const cepgen::validation::InitialState& state,
                                                   const string& flux,
