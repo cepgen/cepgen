@@ -24,6 +24,17 @@ else()
   endif()
   message(FATAL_ERROR "Please clean up this build environment, i.e.\n\trm -rf CMake*\nand try again...")
 endif()
+#--- let the libraries call and inline their own functions directly: by default, on ELF platforms,
+#    these calls are indirect since any exported function may be replaced by the one of another library
+include(CheckCXXCompilerFlag)
+include(CheckLinkerFlag)
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")  # default behaviour for clang
+  check_cxx_compiler_flag(-fno-semantic-interposition HAS_NO_SEMANTIC_INTERPOSITION)
+  if(HAS_NO_SEMANTIC_INTERPOSITION)
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fno-semantic-interposition")
+  endif()
+endif()
+check_linker_flag(CXX -Wl,-Bsymbolic-functions HAS_BSYMBOLIC_FUNCTIONS)  # used in cepgen_build
 #--- set the default paths for external dependencies
 if(IS_LXPLUS)
   list(APPEND CMAKE_PREFIX_PATH "$ENV{JSONMCPP_DIR}/lib64/cmake")
