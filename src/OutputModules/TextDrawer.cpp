@@ -258,7 +258,16 @@ void TextDrawer::drawValues(
   const auto values_range = Limits{std::min_element(axis.begin(), axis.end(), map_elements())->second,
                                    std::max_element(axis.begin(), axis.end(), map_elements())->second *
                                        (mode & Mode::logy ? 5. : 1.2)},
-             log_values_range = values_range.compute(std::log).truncate({-10., 10.});
+             log_values_range = [&axis, &values_range]() -> Limits {  // at most 20 e-folds below the maximum
+    if (values_range.max() <= 0.)
+      return {-10., 10.};
+    const auto log_max = std::log(values_range.max());
+    auto log_min = log_max;
+    for (const auto& [coordinate, value] : axis)
+      if (const double val = value; val > 0.)
+        log_min = std::min(log_min, std::log(val));
+    return {std::max(log_min, log_max - 20.), log_max};
+  }();
   if (!dr.yAxis().label().empty()) {
     const auto y_label = delatexify(dr.yAxis().label());
     os << sep;
